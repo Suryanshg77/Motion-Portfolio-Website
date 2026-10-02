@@ -50,10 +50,8 @@ export default function Navigation() {
         {/* Left: Logo Sphere */}
         <div className="pointer-events-auto">
           {!isLanding && (
-            <Link href="/" className="block w-12 h-12 rounded-full sphere-gradient hover:scale-110 transition-transform duration-300 shadow-xl" data-cursor="home">
-               <div className="absolute top-1/3 left-1/4 w-1 h-1 bg-white/80 rounded-full blur-[0.5px]" />
-               <div className="absolute top-1/3 right-1/4 w-1 h-1 bg-white/80 rounded-full blur-[0.5px]" />
-               <div className="absolute bottom-1/3 left-1/2 -translate-x-1/2 w-4 h-1 border-b-2 border-white/80 rounded-full blur-[0.5px]" />
+            <Link href="/" className="block w-12 h-12 hover:scale-110 transition-transform duration-300 shadow-xl" data-cursor="home">
+               <img src="/tortoise-logo.png" alt="Mahatvakaju" className="w-full h-full object-contain drop-shadow-xl" />
             </Link>
           )}
         </div>

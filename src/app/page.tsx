@@ -31,12 +31,11 @@ export default function Home() {
             transition={{ duration: 1.2, ease: [0.76, 0, 0.24, 1] }}
             className="flex flex-col items-center justify-center z-10 w-full h-full relative"
           >
-            {/* The 3D Sphere Logo */}
+            {/* The Tortoise Logo */}
             <motion.div 
-              className="w-32 h-32 md:w-40 md:h-40 rounded-full sphere-gradient relative flex items-center justify-center mb-12 shadow-2xl"
+              className="w-48 h-48 md:w-64 md:h-64 relative flex items-center justify-center mb-12"
               animate={{ 
                 y: [-10, 10, -10],
-                rotateZ: [0, 5, -5, 0]
               }}
               transition={{ 
                 duration: 6,
@@ -44,10 +43,7 @@ export default function Home() {
                 ease: "easeInOut"
               }}
             >
-              {/* Subtle smile / face detail mimicking the reference */}
-              <div className="absolute top-1/3 left-1/4 w-3 h-3 bg-white/80 rounded-full blur-[1px]" />
-              <div className="absolute top-1/3 right-1/4 w-3 h-3 bg-white/80 rounded-full blur-[1px]" />
-              <div className="absolute bottom-1/3 left-1/2 -translate-x-1/2 w-12 h-4 border-b-4 border-white/80 rounded-full blur-[1px]" />
+              <img src="/tortoise-logo.png" alt="Tortoise Logo" className="w-full h-full object-contain drop-shadow-2xl" />
             </motion.div>
             
             <motion.div 
