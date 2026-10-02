@@ -3,73 +3,72 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { projects } from "@/data/projects";
-import { useState } from "react";
 
 export default function Works() {
-  const [hoveredProject, setHoveredProject] = useState<string | null>(null);
-
   return (
-    <main className="min-h-screen pt-32 pb-20 px-6 md:px-10 lg:px-20 relative">
-      <div className="mb-20">
-        <h1 className="text-fluid-h2 font-bold tracking-tighter uppercase">Selected Works</h1>
-        <div className="flex justify-between items-end border-b border-white/20 pb-4 mt-8">
-          <p className="text-sm text-white/50">(2021—2024)</p>
-          <p className="text-sm text-white/50">{projects.length} Projects</p>
-        </div>
-      </div>
+    <main className="min-h-screen w-full relative bg-[#0a0a0a] bg-grid flex items-center justify-center overflow-hidden pt-20 pb-32">
+      <div className="perspective-container relative w-full max-w-7xl h-[70vh] flex items-center justify-center">
+        {projects.map((project, i) => {
+          // Calculate a semi-random but consistent 3D position
+          const rotateY = (i % 2 === 0 ? 1 : -1) * (15 + (i * 5));
+          const rotateX = (i % 3 === 0 ? 1 : -1) * (10 + (i * 2));
+          const translateZ = (i * -100) + 200;
+          const translateX = (i % 2 === 0 ? 1 : -1) * (150 + (i * 30));
+          const translateY = (i % 3 === 0 ? 1 : -1) * (100 + (i * 20));
 
-      <div className="flex flex-col relative z-10">
-        {projects.map((project, i) => (
-          <motion.div
-            key={project.slug}
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: i * 0.1, ease: [0.33, 1, 0.68, 1] }}
-          >
-            <Link 
-              href={`/works/${project.slug}`}
-              className="group block border-b border-white/10 py-10 md:py-16 hover:border-white/40 transition-colors relative"
-              onMouseEnter={() => setHoveredProject(project.id)}
-              onMouseLeave={() => setHoveredProject(null)}
+          return (
+            <motion.div
+              key={project.slug}
+              className="absolute"
+              initial={{ 
+                opacity: 0, 
+                rotateY: 0,
+                rotateX: 0,
+                z: -1000,
+                x: 0,
+                y: 0
+              }}
+              animate={{ 
+                opacity: 1, 
+                rotateY,
+                rotateX,
+                z: translateZ,
+                x: translateX,
+                y: translateY
+              }}
+              whileHover={{ 
+                scale: 1.1,
+                rotateY: 0,
+                rotateX: 0,
+                z: translateZ + 100,
+                zIndex: 50
+              }}
+              transition={{ 
+                duration: 1.2, 
+                delay: i * 0.1, 
+                ease: [0.23, 1, 0.32, 1] 
+              }}
+              style={{
+                transformStyle: "preserve-3d"
+              }}
             >
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
-                <div className="flex items-center gap-6 md:gap-12">
-                  <span className="text-xs md:text-sm font-mono text-white/40 group-hover:text-white transition-colors">
-                    {project.id}
-                  </span>
-                  <h2 className="text-3xl md:text-5xl lg:text-7xl font-bold tracking-tighter group-hover:pl-4 md:group-hover:pl-8 transition-all duration-500 ease-out">
-                    {project.title}
-                  </h2>
+              <Link href={`/works/${project.slug}`} data-cursor={project.title}>
+                <div 
+                  className="w-48 h-32 md:w-80 md:h-56 rounded-2xl overflow-hidden shadow-2xl border border-white/10 relative"
+                  style={{ backgroundColor: project.color }}
+                >
+                  <div className="absolute inset-0 opacity-40 mix-blend-overlay"
+                       style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.8%22 numOctaves=%224%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E")' }} />
+                  {/* Abstract shapes inside the card based on the project */}
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="w-1/2 h-1/2 rounded-full border-4 border-black/20 mix-blend-overlay animate-[spin_10s_linear_infinite]" />
+                    <div className="w-1/3 h-1/3 absolute bg-white/20 blur-xl" />
+                  </div>
                 </div>
-                
-                <div className="flex md:flex-col items-end gap-2 md:gap-1 pl-12 md:pl-0">
-                  <span className="text-xs uppercase tracking-widest text-white/60">{project.category}</span>
-                  <span className="text-xs font-mono text-white/40">{project.year}</span>
-                </div>
-              </div>
-              
-              {/* Hover background effect */}
-              <div 
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" 
-              />
-            </Link>
-          </motion.div>
-        ))}
-      </div>
-      
-      {/* Abstract floating visual based on hovered project */}
-      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-0 w-[40vw] h-[40vw] max-w-[500px] max-h-[500px] blur-3xl opacity-20 mix-blend-screen transition-all duration-1000 ease-out">
-        {projects.map((p) => (
-          <div 
-            key={p.id + 'bg'}
-            className="absolute inset-0 rounded-full transition-opacity duration-500"
-            style={{ 
-              backgroundColor: p.color,
-              opacity: hoveredProject === p.id ? 1 : 0,
-              transform: hoveredProject === p.id ? 'scale(1)' : 'scale(0.8)'
-            }}
-          />
-        ))}
+              </Link>
+            </motion.div>
+          );
+        })}
       </div>
     </main>
   );

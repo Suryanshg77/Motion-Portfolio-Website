@@ -1,14 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #000000;
+  --color-background: #0d0d0d;
   --color-foreground: #ffffff;
+  --color-brand: #1ee389;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
   :root {
-    --background: 0 0% 0%;
+    --background: 0 0% 5%;
     --foreground: 0 0% 100%;
     --border: 0 0% 20%;
   }
@@ -19,29 +20,18 @@ body {
   background: hsl(var(--background));
   font-family: var(--font-sans);
   overflow-x: hidden;
-  cursor: none; /* Custom cursor */
+  cursor: none; 
 }
 
 a, button {
   cursor: none;
 }
 
-/* Custom Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-}
-::-webkit-scrollbar-track {
+  width: 0px;
   background: transparent;
 }
-::-webkit-scrollbar-thumb {
-  background: #333;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #555;
-}
 
-/* Utility for typography */
 .text-fluid-hero {
   font-size: clamp(3rem, 8vw, 10rem);
   line-height: 0.9;
@@ -63,4 +53,22 @@ a, button {
 .text-fluid-body {
   font-size: clamp(1rem, 1.2vw, 1.25rem);
   line-height: 1.6;
+}
+
+.bg-grid {
+  background-size: 40px 40px;
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}
+
+.sphere-gradient {
+  background: radial-gradient(circle at 30% 30%, #ffffff 0%, #1ee389 20%, #000000 80%);
+  box-shadow: inset -10px -10px 20px rgba(0,0,0,0.8), 0 10px 30px rgba(30,227,137,0.3);
+}
+
+/* Perspective container for 3D carousel */
+.perspective-container {
+  perspective: 1200px;
+  transform-style: preserve-3d;
 }

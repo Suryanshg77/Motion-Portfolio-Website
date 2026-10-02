@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { motion, useSpring, useMotionValue } from "framer-motion";
 import { usePathname } from "next/navigation";
 
 export default function CustomCursor() {
   const [isHovered, setIsHovered] = useState(false);
-  const [isClicking, setIsClicking] = useState(false);
+  const [cursorText, setCursorText] = useState("");
   const [isHidden, setIsHidden] = useState(true);
   
   const pathname = usePathname();
@@ -14,98 +14,84 @@ export default function CustomCursor() {
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
 
-  // Smooth springs for the cursor position
-  const springConfig = { damping: 25, stiffness: 300, mass: 0.5 };
+  const springConfig = { damping: 35, stiffness: 400, mass: 0.5 };
   const cursorX = useSpring(mouseX, springConfig);
   const cursorY = useSpring(mouseY, springConfig);
 
   useEffect(() => {
-    // Only show custom cursor on non-touch devices
-    if (window.matchMedia("(pointer: coarse)").matches) {
-      return;
-    }
+    if (window.matchMedia("(pointer: coarse)").matches) return;
     
     setIsHidden(false);
 
     const moveCursor = (e: MouseEvent) => {
       mouseX.set(e.clientX);
       mouseY.set(e.clientY);
+      
+      // Look for data-cursor attribute under the mouse
+      const target = e.target as HTMLElement;
+      const cursorEl = target.closest('[data-cursor]');
+      
+      if (cursorEl) {
+        setIsHovered(true);
+        const text = cursorEl.getAttribute('data-cursor');
+        if (text && text !== "true") {
+          setCursorText(text);
+        } else {
+          setCursorText("");
+        }
+      } else if (target.closest('a, button, input, [role="button"]')) {
+        setIsHovered(true);
+        setCursorText("");
+      } else {
+        setIsHovered(false);
+        setCursorText("");
+      }
     };
 
-    const handleMouseDown = () => setIsClicking(true);
-    const handleMouseUp = () => setIsClicking(false);
     const handleMouseLeave = () => setIsHidden(true);
     const handleMouseEnter = () => setIsHidden(false);
 
     window.addEventListener("mousemove", moveCursor);
-    window.addEventListener("mousedown", handleMouseDown);
-    window.addEventListener("mouseup", handleMouseUp);
     window.addEventListener("mouseleave", handleMouseLeave);
     window.addEventListener("mouseenter", handleMouseEnter);
 
-    const addHoverListeners = () => {
-      const interactiveElements = document.querySelectorAll(
-        "a, button, input, textarea, select, [role='button'], .hover-trigger"
-      );
-      
-      interactiveElements.forEach((el) => {
-        el.addEventListener("mouseenter", () => setIsHovered(true));
-        el.addEventListener("mouseleave", () => setIsHovered(false));
-      });
-    };
-
-    addHoverListeners();
-
-    // Re-add listeners when DOM might have changed
-    const observer = new MutationObserver(addHoverListeners);
-    observer.observe(document.body, { childList: true, subtree: true });
-
     return () => {
       window.removeEventListener("mousemove", moveCursor);
-      window.removeEventListener("mousedown", handleMouseDown);
-      window.removeEventListener("mouseup", handleMouseUp);
       window.removeEventListener("mouseleave", handleMouseLeave);
       window.removeEventListener("mouseenter", handleMouseEnter);
-      observer.disconnect();
     };
-  }, [mouseX, mouseY, pathname]); // Re-run when pathname changes to attach to new links
+  }, [mouseX, mouseY, pathname]);
 
   if (isHidden) return null;
 
   return (
-    <>
-      {/* Main dot */}
+    <motion.div
+      className="fixed top-0 left-0 pointer-events-none z-[10000] flex items-center justify-center mix-blend-difference"
+      style={{
+        x: cursorX,
+        y: cursorY,
+        translateX: "-50%",
+        translateY: "-50%",
+      }}
+    >
       <motion.div
-        className="fixed top-0 left-0 w-3 h-3 bg-white rounded-full pointer-events-none z-[9999] mix-blend-difference"
-        style={{
-          x: cursorX,
-          y: cursorY,
-          translateX: "-50%",
-          translateY: "-50%",
-        }}
         animate={{
-          scale: isClicking ? 0.8 : isHovered ? 0 : 1,
-          opacity: isHidden ? 0 : 1,
+          width: cursorText ? "auto" : isHovered ? 48 : 12,
+          height: cursorText ? "auto" : isHovered ? 48 : 12,
+          padding: cursorText ? "8px 16px" : "0px",
+          backgroundColor: cursorText ? "#1ee389" : "rgba(255,255,255,1)",
+          borderRadius: cursorText ? "9999px" : "50%",
+          scale: 1,
         }}
-        transition={{ duration: 0.15 }}
-      />
-      
-      {/* Outer ring for hover state */}
-      <motion.div
-        className="fixed top-0 left-0 w-12 h-12 border border-white/50 rounded-full pointer-events-none z-[9998] mix-blend-difference flex items-center justify-center"
+        transition={{ type: "spring", stiffness: 400, damping: 25 }}
+        className="flex items-center justify-center whitespace-nowrap overflow-hidden text-black font-medium tracking-tight text-sm mix-blend-normal"
         style={{
-          x: cursorX,
-          y: cursorY,
-          translateX: "-50%",
-          translateY: "-50%",
+          mixBlendMode: cursorText ? "normal" : "difference",
+          backgroundColor: cursorText ? "#1ee389" : "#fff",
         }}
-        animate={{
-          scale: isHovered ? 1.5 : 0,
-          opacity: isHovered ? 1 : 0,
-          backgroundColor: isHovered ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0)",
-        }}
-        transition={{ duration: 0.2 }}
-      />
-    </>
+      >
+        {cursorText && <span>{cursorText}</span>}
+      </motion.div>
+    </motion.div>
   );
 }
