@@ -68,39 +68,48 @@ export default function Works() {
         targetScroll *= 0.95;
 
         const total = projects.length;
-        const radius = 600; 
-        const pitch = 800; // Vertical displacement per full revolution
-        const wrapLoops = 1.3; 
         
-        // Ensure index 3 is precisely centered horizontally and vertically on page load
-        const initialCenterAngle = (3 / total) * Math.PI * 2 * wrapLoops;
+        // Exact reference geometry matching
+        const radiusX = 500;
+        const radiusZ = 400; 
+        const pitch = 200; // Y spacing per wrap
+        
+        // We want the spiral to spread out.
+        // A spacing of 0.6 radians between cards gives a nice sweeping arc.
+        const spacing = 0.6;
+        
+        // To keep the initial load centered on a specific card (index 3)
+        // At progress=0, we want card 3 to have t=0.
+        const getT = (i: number, prog: number) => {
+          return prog + (i - 3) * spacing;
+        };
 
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
           
-          const t = (i / total) * Math.PI * 2 * wrapLoops;
-          // Offset the angle so scrollProgress=0 aligns perfectly with initialCenterAngle
-          const angle = t - initialCenterAngle + time;
+          const t = getT(i, scrollProgress + time);
           
           // Pure Cylinder Coordinates
-          const x = Math.sin(angle) * radius;
-          const z = Math.cos(angle) * radius;
+          const x = Math.sin(t) * radiusX;
+          const z = Math.cos(t) * radiusZ;
           
-          // Barber-pole Y drop (moves vertically as it orbits)
-          const y = (angle / (Math.PI * 2)) * pitch;
+          // True helix: As t increases, Y increases.
+          // This means cards to the right (t > 0) are LOWER.
+          // Cards to the left (t < 0) are HIGHER.
+          const y = t * pitch;
           
-          const parallaxX = currentMouseX * 30;
-          const parallaxY = currentMouseY * 30;
+          const parallaxX = currentMouseX * 15;
+          const parallaxY = currentMouseY * 15;
 
-          const depth = (z + radius) / (radius * 2); // 0 (back) to 1 (front)
+          const depth = (z + radiusZ) / (radiusZ * 2); // 0 (back) to 1 (front)
           
-          const opacity = 0.2 + (depth * 0.8);
-          const blur = Math.max(0, (1 - depth) * 6);
+          const opacity = 0.3 + (depth * 0.7);
+          const blur = Math.max(0, (1 - depth) * 12);
 
           // Faces outward tangentially
-          const rotateY = (angle * 180) / Math.PI; 
+          const rotateY = t * (180 / Math.PI); 
           const rotateX = -5; // Subtle lean back
-          const rotateZ = 0;
+          const rotateZ = t * -2; // Very subtle banking along the curve
 
           card.style.transform = `translate3d(${x + parallaxX}px, ${y + parallaxY}px, ${z}px) rotateY(${rotateY}deg) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg)`;
           card.style.opacity = opacity.toString();
@@ -124,7 +133,7 @@ export default function Works() {
     <main className="min-h-screen w-full relative bg-[#0a0a0a] bg-grid flex items-center justify-center overflow-hidden">
       
       {/* Top Center Toggle */}
-      <div className="fixed top-8 left-1/2 -translate-x-1/2 z-[60] pointer-events-auto flex items-center gap-3 text-xs font-medium mix-blend-difference text-white bg-black/20 px-3 py-1.5 rounded-full backdrop-blur-md border border-white/10">
+      <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[60] pointer-events-auto flex items-center gap-2 text-[10px] font-medium mix-blend-difference text-white bg-black/20 px-2.5 py-1 rounded-full backdrop-blur-md border border-white/10">
         <button 
           onClick={() => handleViewChange("spiral")}
           onMouseEnter={() => playSound("hover")}
@@ -133,7 +142,7 @@ export default function Works() {
         >
           spiral
         </button>
-        <span className="text-[8px] text-white/30">●</span>
+        <span className="text-[6px] text-white/30">●</span>
         <button 
           onClick={() => handleViewChange("list")}
           onMouseEnter={() => playSound("hover")}
@@ -158,7 +167,7 @@ export default function Works() {
               <div
                 key={project.slug}
                 ref={el => { cardsRef.current[i] = el; }}
-                className="absolute top-1/2 left-1/2 -ml-[140px] -mt-[105px] md:-ml-[200px] md:-mt-[150px] transform-style-3d will-change-transform"
+                className="absolute top-1/2 left-1/2 -ml-[120px] -mt-[85px] md:-ml-[150px] md:-mt-[110px] transform-style-3d will-change-transform"
                 style={{
                   transformStyle: 'preserve-3d',
                   opacity: 0
@@ -171,7 +180,7 @@ export default function Works() {
                   onClick={() => playSound("projectOpen")}
                 >
                   <div 
-                    className="w-[280px] h-[210px] md:w-[400px] md:h-[300px] rounded-3xl overflow-hidden shadow-2xl relative group bg-zinc-900 transition-colors duration-500"
+                    className="w-[240px] h-[170px] md:w-[300px] md:h-[220px] rounded-[24px] overflow-hidden shadow-2xl relative group bg-zinc-900 transition-colors duration-500"
                   >
                     {/* Rich Photographic Image */}
                     {project.image && (
@@ -180,13 +189,13 @@ export default function Works() {
                         alt={project.title}
                         fill
                         className="object-cover"
-                        sizes="(max-width: 768px) 280px, 400px"
+                        sizes="(max-width: 768px) 240px, 300px"
                       />
                     )}
                     
                     {/* Hover Overlay */}
-                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-center justify-center backdrop-blur-sm z-20">
-                      <p className="text-white text-sm font-medium tracking-widest uppercase">{project.title}</p>
+                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-center justify-center backdrop-blur-[2px] z-20">
+                      <p className="text-white text-xs font-medium tracking-widest uppercase">{project.title}</p>
                     </div>
                   </div>
                 </Link>

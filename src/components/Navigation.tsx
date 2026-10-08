@@ -65,7 +65,7 @@ export default function Navigation() {
           {!isLanding && (
             <Link 
               href="/" 
-              className="block w-8 h-8 hover:scale-110 transition-transform duration-300 shadow-xl" 
+              className="block w-6 h-6 hover:scale-110 transition-transform duration-300 shadow-xl" 
               data-cursor="home"
               onMouseEnter={() => playSound("hover")}
               onClick={() => playSound("click")}
@@ -79,7 +79,7 @@ export default function Navigation() {
         <button 
           onClick={handleMenuClick}
           onMouseEnter={() => playSound("hover")}
-          className="pointer-events-auto bg-white text-black px-4 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 hover:scale-105 transition-transform duration-300 shadow-xl"
+          className="pointer-events-auto bg-white text-black px-3 py-1 rounded-full text-[10px] font-medium flex items-center gap-2 hover:scale-105 transition-transform duration-300 shadow-xl"
           data-cursor="true"
         >
           {isOpen ? "close" : "menu"} <span className="text-[8px]">●</span>
@@ -91,14 +91,14 @@ export default function Navigation() {
         <div className="fixed bottom-0 left-0 w-full p-6 md:p-8 flex justify-between items-end z-40 pointer-events-none">
           {/* Rotating Badge */}
           <div 
-             className="w-16 h-16 rounded-lg overflow-hidden relative pointer-events-auto group"
+             className="w-12 h-12 rounded-md overflow-hidden relative pointer-events-auto group"
              onMouseEnter={() => playSound("hover")}
           >
-             <div className="absolute inset-0 bg-gradient-to-tr from-[#1ee389] to-[#0a0a0a] rounded-lg transform rotate-12 group-hover:rotate-0 transition-transform duration-500 opacity-80" />
+             <div className="absolute inset-0 bg-gradient-to-tr from-[#1ee389] to-[#0a0a0a] rounded-md transform rotate-12 group-hover:rotate-0 transition-transform duration-500 opacity-80" />
              <div className="absolute inset-0 flex items-center justify-center animate-[spin_10s_linear_infinite]">
                 <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
                   <path id="curve" d="M 50, 50 m -35, 0 a 35,35 0 1,1 70,0 a 35,35 0 1,1 -70,0" fill="transparent" />
-                  <text className="text-[10px] font-bold fill-white tracking-widest uppercase">
+                  <text className="text-[7px] font-bold fill-white tracking-widest uppercase">
                     <textPath href="#curve" startOffset="0">
                       showreel ● 2026 ● showreel ● 2026 ●
                     </textPath>
@@ -111,7 +111,7 @@ export default function Navigation() {
           <button 
             onClick={toggleSound}
             onMouseEnter={() => playSound("hover")}
-            className="w-8 h-8 bg-white text-black rounded-full flex items-center justify-center pointer-events-auto hover:scale-110 transition-transform duration-300 shadow-xl"
+            className="w-7 h-7 bg-white text-black rounded-full flex items-center justify-center pointer-events-auto hover:scale-110 transition-transform duration-300 shadow-xl"
             data-cursor="true"
           >
             {isSoundEnabled ? (
