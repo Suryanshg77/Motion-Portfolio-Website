@@ -2,6 +2,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
+import Image from "next/image";
 import { projects } from "@/data/projects";
 import { useState, useEffect, useRef } from "react";
 import { useSound } from "@/context/SoundContext";
@@ -67,40 +68,44 @@ export default function Works() {
         targetScroll *= 0.95;
 
         const total = projects.length;
-        const xRadius = 500;
-        const zRadius = 350; 
+        const radius = 600; 
+        const pitch = 800; // Vertical displacement per full revolution
+        const wrapLoops = 1.3; 
         
+        // Ensure index 3 is precisely centered horizontally and vertically on page load
+        const initialCenterAngle = (3 / total) * Math.PI * 2 * wrapLoops;
+
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
           
-          // Smooth sweeping circle
-          const angle = (i / total) * Math.PI * 2 + time;
+          const t = (i / total) * Math.PI * 2 * wrapLoops;
+          // Offset the angle so scrollProgress=0 aligns perfectly with initialCenterAngle
+          const angle = t - initialCenterAngle + scrollProgress + time;
           
-          // Figure-8 torus layout
-          const x = Math.sin(angle) * xRadius;
-          const z = Math.cos(angle) * zRadius;
-          const yOffset = (i - total / 2) * 20; 
-          const y = Math.sin(angle * 2) * 150 + yOffset;
+          // Pure Cylinder Coordinates
+          const x = Math.sin(angle) * radius;
+          const z = Math.cos(angle) * radius;
           
-          // Perspective parallax (no scrolling)
-          const parallaxX = currentMouseX * 50;
-          const parallaxY = currentMouseY * 50;
+          // Barber-pole Y drop (moves vertically as it orbits)
+          const y = (angle / (Math.PI * 2)) * pitch;
+          
+          const parallaxX = currentMouseX * 30;
+          const parallaxY = currentMouseY * 30;
 
-          // Let CSS perspective (1200px) handle the actual scaling natively!
-          const depth = (z + zRadius) / (zRadius * 2); // 0 (back) to 1 (front)
+          const depth = (z + radius) / (radius * 2); // 0 (back) to 1 (front)
           
           const opacity = 0.2 + (depth * 0.8);
-          const blur = Math.max(0, (1 - depth) * 10);
+          const blur = Math.max(0, (1 - depth) * 6);
 
-          // Advanced Rotations to create an organic ribbon effect
-          const rotateY = Math.sin(angle) * -45; // Cards tile inward at the edges
-          const rotateX = Math.cos(angle) * 15;  // Slight pitch
-          const rotateZ = Math.sin(angle * 2) * 10; // Slight bank
+          // Faces outward tangentially
+          const rotateY = (angle * 180) / Math.PI; 
+          const rotateX = -5; // Subtle lean back
+          const rotateZ = 0;
 
           card.style.transform = `translate3d(${x + parallaxX}px, ${y + parallaxY}px, ${z}px) rotateY(${rotateY}deg) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg)`;
           card.style.opacity = opacity.toString();
           card.style.filter = `blur(${blur}px)`;
-          card.style.zIndex = Math.round(depth * 100).toString();
+          card.style.zIndex = Math.round(z + 1000).toString();
         });
       }
       animationFrameId = requestAnimationFrame(render);
@@ -116,7 +121,7 @@ export default function Works() {
   }, [view]);
 
   return (
-    <main className="min-h-screen w-full relative bg-[#0a0a0a] flex items-center justify-center overflow-hidden">
+    <main className="min-h-screen w-full relative bg-[#0a0a0a] bg-grid flex items-center justify-center overflow-hidden">
       
       {/* Top Center Toggle */}
       <div className="fixed top-8 left-1/2 -translate-x-1/2 z-[60] pointer-events-auto flex items-center gap-3 text-xs font-medium mix-blend-difference text-white bg-black/20 px-3 py-1.5 rounded-full backdrop-blur-md border border-white/10">
@@ -153,10 +158,10 @@ export default function Works() {
               <div
                 key={project.slug}
                 ref={el => { cardsRef.current[i] = el; }}
-                className="absolute top-1/2 left-1/2 -ml-[120px] -mt-[80px] md:-ml-[160px] md:-mt-[112px] transform-style-3d will-change-transform"
+                className="absolute top-1/2 left-1/2 -ml-[140px] -mt-[105px] md:-ml-[200px] md:-mt-[150px] transform-style-3d will-change-transform"
                 style={{
                   transformStyle: 'preserve-3d',
-                  opacity: 0 // hidden before JS physics loop kicks in
+                  opacity: 0
                 }}
               >
                 <Link 
@@ -166,22 +171,22 @@ export default function Works() {
                   onClick={() => playSound("projectOpen")}
                 >
                   <div 
-                    className="w-[240px] h-[160px] md:w-[320px] md:h-[224px] rounded-2xl overflow-hidden shadow-2xl relative group bg-zinc-900 border border-white/5 hover:border-white/40 transition-colors duration-500"
+                    className="w-[280px] h-[210px] md:w-[400px] md:h-[300px] rounded-3xl overflow-hidden shadow-2xl relative group bg-zinc-900 transition-colors duration-500"
                   >
-                    <div className="absolute inset-0 bg-gradient-to-br z-10" style={{ backgroundImage: `linear-gradient(135deg, ${project.color}33, transparent)` }} />
-                    <div className="absolute inset-0 opacity-40 mix-blend-overlay z-0"
-                         style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.8%22 numOctaves=%224%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E")' }} />
+                    {/* Rich Photographic Image */}
+                    {project.image && (
+                      <Image 
+                        src={project.image} 
+                        alt={project.title}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 280px, 400px"
+                      />
+                    )}
                     
-                    {/* Unique abstract visual per project */}
-                    <div className="absolute inset-0 flex items-center justify-center z-20 overflow-hidden">
-                       {i % 3 === 0 && <div className="w-24 h-24 rounded-full mix-blend-screen animate-[pulse_4s_ease-in-out_infinite]" style={{ backgroundColor: project.color }} />}
-                       {i % 3 === 1 && <div className="w-full h-10 -rotate-45 scale-150 mix-blend-screen" style={{ backgroundColor: project.color }} />}
-                       {i % 3 === 2 && <div className="w-32 h-32 border-4 rounded-lg rotate-12 mix-blend-screen" style={{ borderColor: project.color }} />}
-                       
-                       {/* Hover Overlay */}
-                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-center justify-center backdrop-blur-sm">
-                         <p className="text-white text-sm font-medium tracking-widest uppercase">{project.title}</p>
-                       </div>
+                    {/* Hover Overlay */}
+                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-center justify-center backdrop-blur-sm z-20">
+                      <p className="text-white text-sm font-medium tracking-widest uppercase">{project.title}</p>
                     </div>
                   </div>
                 </Link>
