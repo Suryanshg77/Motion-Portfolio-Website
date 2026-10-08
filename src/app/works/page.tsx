@@ -67,37 +67,37 @@ export default function Works() {
         targetScroll *= 0.95;
 
         const total = projects.length;
-        const radius = 450; // Larger radius for more dramatic depth like the reference
+        const xRadius = 500;
+        const zRadius = 350; 
         
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
           
-          // Wind the spiral a bit tighter
-          const angle = (i / total) * Math.PI * 3 + time;
+          // Smooth sweeping circle
+          const angle = (i / total) * Math.PI * 2 + time;
           
-          // Core 3D Spiral Math
-          const x = Math.sin(angle) * radius;
-          const z = Math.cos(angle) * radius;
-          // Stagger Y position to form a loose ribbon
-          const y = (i - total / 2) * 80;
+          // Figure-8 torus layout
+          const x = Math.sin(angle) * xRadius;
+          const z = Math.cos(angle) * zRadius;
+          const yOffset = (i - total / 2) * 20; 
+          const y = Math.sin(angle * 2) * 150 + yOffset;
           
-          // Parallax for perspective ONLY, does not scroll the list
+          // Perspective parallax (no scrolling)
           const parallaxX = currentMouseX * 50;
           const parallaxY = currentMouseY * 50;
 
-          // Depth of field calculation
-          const depth = (z + radius) / (radius * 2); 
-          const scale = 0.6 + (depth * 0.8); // More dramatic scaling (0.6 to 1.4)
-          const opacity = 0.15 + (depth * 0.85);
-          const blur = Math.max(0, (1 - depth) * 15);
+          // Let CSS perspective (1200px) handle the actual scaling natively!
+          const depth = (z + zRadius) / (zRadius * 2); // 0 (back) to 1 (front)
+          
+          const opacity = 0.2 + (depth * 0.8);
+          const blur = Math.max(0, (1 - depth) * 10);
 
-          // Advanced Rotations to match reference
-          const rotateY = (angle * 180) / Math.PI; // Keeps cards facing outward/inward along the curve
-          // Deterministic organic tilt
-          const rotateX = (i % 2 === 0 ? 15 : -15) + Math.sin(angle) * 10;
-          const rotateZ = (i % 3 === 0 ? -8 : i % 2 === 0 ? 8 : -4);
+          // Advanced Rotations to create an organic ribbon effect
+          const rotateY = Math.sin(angle) * -45; // Cards tile inward at the edges
+          const rotateX = Math.cos(angle) * 15;  // Slight pitch
+          const rotateZ = Math.sin(angle * 2) * 10; // Slight bank
 
-          card.style.transform = `translate3d(${x + parallaxX}px, ${y + parallaxY}px, ${z}px) rotateY(${rotateY}deg) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg) scale(${scale})`;
+          card.style.transform = `translate3d(${x + parallaxX}px, ${y + parallaxY}px, ${z}px) rotateY(${rotateY}deg) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg)`;
           card.style.opacity = opacity.toString();
           card.style.filter = `blur(${blur}px)`;
           card.style.zIndex = Math.round(depth * 100).toString();
