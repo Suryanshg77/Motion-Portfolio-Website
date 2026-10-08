@@ -2,12 +2,28 @@ class AudioManager {
   private ctx: AudioContext | null = null;
   private isMuted: boolean = false;
   private lastPlayed: Record<string, number> = {};
+  private masterGain: GainNode | null = null;
 
   // Initialize must be called after a user interaction
   public init() {
     if (!this.ctx) {
       const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
       this.ctx = new AudioContext();
+      this.masterGain = this.ctx.createGain();
+      
+      // Use a slight compressor to avoid hard clipping if multiple sounds overlap
+      const compressor = this.ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-10, this.ctx.currentTime);
+      compressor.knee.setValueAtTime(10, this.ctx.currentTime);
+      compressor.ratio.setValueAtTime(4, this.ctx.currentTime);
+      compressor.attack.setValueAtTime(0.01, this.ctx.currentTime);
+      compressor.release.setValueAtTime(0.1, this.ctx.currentTime);
+      
+      this.masterGain.connect(compressor);
+      compressor.connect(this.ctx.destination);
+      
+      // Double the overall volume (200%)
+      this.masterGain.gain.value = 2.0;
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume();
@@ -39,13 +55,14 @@ class AudioManager {
     if (!this.checkCooldown(type, type === 'hover' ? 50 : 100)) return;
 
     const t = ctx.currentTime;
+    const dest = this.masterGain || ctx.destination;
 
     switch (type) {
       case 'hover': {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         
         osc.type = 'sine';
         osc.frequency.setValueAtTime(800, t);
@@ -63,7 +80,7 @@ class AudioManager {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(300, t);
@@ -81,7 +98,7 @@ class AudioManager {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         
         osc.type = 'sine';
         osc.frequency.setValueAtTime(200, t);
@@ -100,7 +117,7 @@ class AudioManager {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         
         osc.type = 'sine';
         osc.frequency.setValueAtTime(600, t);
@@ -119,7 +136,7 @@ class AudioManager {
         // Cinematic chord
         const freqs = [110, 164.81, 220, 277.18]; // A2, E3, A3, C#4
         const masterGain = ctx.createGain();
-        masterGain.connect(ctx.destination);
+        masterGain.connect(dest);
         masterGain.gain.setValueAtTime(0, t);
         masterGain.gain.linearRampToValueAtTime(0.1, t + 1);
         masterGain.gain.exponentialRampToValueAtTime(0.001, t + 4);
@@ -139,7 +156,7 @@ class AudioManager {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         
         osc.type = 'square';
         osc.frequency.setValueAtTime(50, t);
@@ -168,7 +185,7 @@ class AudioManager {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         
         osc.type = 'sine';
         osc.frequency.setValueAtTime(100, t);
@@ -207,7 +224,7 @@ class AudioManager {
         
         noise.connect(filter);
         filter.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         
         noise.start(t);
         break;

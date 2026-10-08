@@ -67,30 +67,30 @@ export default function Works() {
         targetScroll *= 0.95;
 
         const total = projects.length;
-        const radius = 400; // Increased radius for more depth separation
+        const radius = 350; // Restore to 350
         
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
           
           const angle = (i / total) * Math.PI * 2 + time;
           
-          // Core 3D Spiral Math - directly affecting elements, not a container
+          // Core 3D Spiral Math
           const x = Math.sin(angle) * radius;
           const z = Math.cos(angle) * radius;
-          // Stagger Y position to form spiral, plus mouse Y parallax
-          const y = ((i - total / 2) * 60) + (currentMouseY * 80);
+          // Stagger Y position to form spiral (Restore to 40 spacing)
+          const y = (i - total / 2) * 40;
           
-          // Add mouse X parallax to rotation
-          const parallaxX = currentMouseX * 100;
+          // Parallax for perspective ONLY, does not scroll the list
+          const parallaxX = currentMouseX * 50;
+          const parallaxY = currentMouseY * 50;
 
           // Depth of field calculation
-          // z ranges from -radius to +radius. Normalize to 0 (back) to 1 (front).
           const depth = (z + radius) / (radius * 2); 
-          const scale = 0.5 + (depth * 0.6); // Scale ranges from 0.5 to 1.1
+          const scale = 0.5 + (depth * 0.5); // Restore scale range
           const opacity = 0.1 + (depth * 0.9);
-          const blur = Math.max(0, (1 - depth) * 12); // Back elements are blurred
+          const blur = Math.max(0, (1 - depth) * 10);
 
-          card.style.transform = `translate3d(${x + parallaxX}px, ${y}px, ${z}px) scale(${scale})`;
+          card.style.transform = `translate3d(${x + parallaxX}px, ${y + parallaxY}px, ${z}px) scale(${scale})`;
           card.style.opacity = opacity.toString();
           card.style.filter = `blur(${blur}px)`;
           card.style.zIndex = Math.round(depth * 100).toString();
@@ -109,10 +109,10 @@ export default function Works() {
   }, [view]);
 
   return (
-    <main className="min-h-screen w-full relative bg-[#0a0a0a] bg-grid flex items-center justify-center overflow-hidden">
+    <main className="min-h-screen w-full relative bg-[#0a0a0a] flex items-center justify-center overflow-hidden">
       
       {/* Top Center Toggle */}
-      <div className="fixed top-8 left-1/2 -translate-x-1/2 z-[60] pointer-events-auto flex items-center gap-4 text-sm font-medium mix-blend-difference text-white bg-black/20 px-4 py-2 rounded-full backdrop-blur-md border border-white/10">
+      <div className="fixed top-8 left-1/2 -translate-x-1/2 z-[60] pointer-events-auto flex items-center gap-3 text-xs font-medium mix-blend-difference text-white bg-black/20 px-3 py-1.5 rounded-full backdrop-blur-md border border-white/10">
         <button 
           onClick={() => handleViewChange("spiral")}
           onMouseEnter={() => playSound("hover")}
@@ -121,7 +121,7 @@ export default function Works() {
         >
           spiral
         </button>
-        <span className="text-[10px] text-white/30">●</span>
+        <span className="text-[8px] text-white/30">●</span>
         <button 
           onClick={() => handleViewChange("list")}
           onMouseEnter={() => playSound("hover")}
@@ -159,7 +159,7 @@ export default function Works() {
                   onClick={() => playSound("projectOpen")}
                 >
                   <div 
-                    className="w-[240px] h-[160px] md:w-[320px] md:h-[224px] rounded-2xl overflow-hidden shadow-2xl relative group bg-zinc-900 border border-white/10 hover:border-white/50 transition-colors duration-500 hover:scale-105"
+                    className="w-[240px] h-[160px] md:w-[320px] md:h-[224px] rounded-2xl overflow-hidden shadow-2xl relative group bg-zinc-900 border border-white/5 hover:border-white/40 transition-colors duration-500"
                   >
                     <div className="absolute inset-0 bg-gradient-to-br z-10" style={{ backgroundImage: `linear-gradient(135deg, ${project.color}33, transparent)` }} />
                     <div className="absolute inset-0 opacity-40 mix-blend-overlay z-0"

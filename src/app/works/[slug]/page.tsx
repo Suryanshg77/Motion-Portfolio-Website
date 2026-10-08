@@ -38,10 +38,10 @@ export default function ProjectDetail() {
             router.push("/works");
           }}
           onMouseEnter={() => playSound("hover")}
-          className="w-12 h-12 rounded-full bg-[#1a1a1a] flex items-center justify-center hover:bg-white hover:text-black transition-colors duration-300"
+          className="w-8 h-8 rounded-full bg-[#1a1a1a] flex items-center justify-center hover:bg-white hover:text-black transition-colors duration-300"
           data-cursor="true"
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
 
