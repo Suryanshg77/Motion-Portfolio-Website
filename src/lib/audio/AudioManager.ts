@@ -22,8 +22,8 @@ class AudioManager {
       this.masterGain.connect(compressor);
       compressor.connect(this.ctx.destination);
       
-      // Double the overall volume (200%)
-      this.masterGain.gain.value = 2.0;
+      // Double the overall volume (500%)
+      this.masterGain.gain.value = 5.0;
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume();

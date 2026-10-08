@@ -67,18 +67,19 @@ export default function Works() {
         targetScroll *= 0.95;
 
         const total = projects.length;
-        const radius = 350; // Restore to 350
+        const radius = 450; // Larger radius for more dramatic depth like the reference
         
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
           
-          const angle = (i / total) * Math.PI * 2 + time;
+          // Wind the spiral a bit tighter
+          const angle = (i / total) * Math.PI * 3 + time;
           
           // Core 3D Spiral Math
           const x = Math.sin(angle) * radius;
           const z = Math.cos(angle) * radius;
-          // Stagger Y position to form spiral (Restore to 40 spacing)
-          const y = (i - total / 2) * 40;
+          // Stagger Y position to form a loose ribbon
+          const y = (i - total / 2) * 80;
           
           // Parallax for perspective ONLY, does not scroll the list
           const parallaxX = currentMouseX * 50;
@@ -86,11 +87,17 @@ export default function Works() {
 
           // Depth of field calculation
           const depth = (z + radius) / (radius * 2); 
-          const scale = 0.5 + (depth * 0.5); // Restore scale range
-          const opacity = 0.1 + (depth * 0.9);
-          const blur = Math.max(0, (1 - depth) * 10);
+          const scale = 0.6 + (depth * 0.8); // More dramatic scaling (0.6 to 1.4)
+          const opacity = 0.15 + (depth * 0.85);
+          const blur = Math.max(0, (1 - depth) * 15);
 
-          card.style.transform = `translate3d(${x + parallaxX}px, ${y + parallaxY}px, ${z}px) scale(${scale})`;
+          // Advanced Rotations to match reference
+          const rotateY = (angle * 180) / Math.PI; // Keeps cards facing outward/inward along the curve
+          // Deterministic organic tilt
+          const rotateX = (i % 2 === 0 ? 15 : -15) + Math.sin(angle) * 10;
+          const rotateZ = (i % 3 === 0 ? -8 : i % 2 === 0 ? 8 : -4);
+
+          card.style.transform = `translate3d(${x + parallaxX}px, ${y + parallaxY}px, ${z}px) rotateY(${rotateY}deg) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg) scale(${scale})`;
           card.style.opacity = opacity.toString();
           card.style.filter = `blur(${blur}px)`;
           card.style.zIndex = Math.round(depth * 100).toString();
