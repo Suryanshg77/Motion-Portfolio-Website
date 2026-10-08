@@ -80,7 +80,7 @@ export default function Works() {
           
           const t = (i / total) * Math.PI * 2 * wrapLoops;
           // Offset the angle so scrollProgress=0 aligns perfectly with initialCenterAngle
-          const angle = t - initialCenterAngle + scrollProgress + time;
+          const angle = t - initialCenterAngle + time;
           
           // Pure Cylinder Coordinates
           const x = Math.sin(angle) * radius;
