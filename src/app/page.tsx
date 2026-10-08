@@ -3,15 +3,19 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { useSound } from "@/context/SoundContext";
 
 export default function Home() {
   const router = useRouter();
   const [isEntering, setIsEntering] = useState(false);
+  const { setSoundEnabled, playSound } = useSound();
 
   const handleEnter = (withSound: boolean) => {
     setIsEntering(true);
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem("sound", withSound ? "on" : "off");
+    setSoundEnabled(withSound);
+    
+    if (withSound) {
+      playSound('enter');
     }
     
     setTimeout(() => {

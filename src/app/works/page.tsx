@@ -4,33 +4,97 @@ import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { projects } from "@/data/projects";
 import { useState, useEffect, useRef } from "react";
+import { useSound } from "@/context/SoundContext";
 
 export default function Works() {
   const [view, setView] = useState<"spiral" | "list">("spiral");
-  const spiralRef = useRef<HTMLDivElement>(null);
+  const { playSound } = useSound();
   
-  // Setup continuous rotation
+  // Refs for animation physics
+  const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
+  const scrollY = useRef(0);
+  const mouseX = useRef(0);
+  const mouseY = useRef(0);
+  
+  const handleViewChange = (newView: "spiral" | "list") => {
+    if (view !== newView) {
+      playSound("click");
+      setView(newView);
+    }
+  };
+
   useEffect(() => {
     if (view !== "spiral") return;
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let animationFrameId: number;
-    let rotation = 0;
-    // Lower speed if reduced motion is requested
-    const speed = prefersReducedMotion ? 0.01 : 0.05;
+    let time = 0;
+    const baseSpeed = prefersReducedMotion ? 0.0005 : 0.0015;
+
+    // Smooth physics values
+    let targetScroll = 0;
+    let currentScroll = 0;
+    let targetMouseX = 0;
+    let targetMouseY = 0;
+    let currentMouseX = 0;
+    let currentMouseY = 0;
+
+    const handleWheel = (e: WheelEvent) => {
+      // Amplify scroll delta for stronger interaction
+      targetScroll += e.deltaY * 0.005;
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      // Normalize mouse to -1 to 1
+      targetMouseX = (e.clientX / window.innerWidth) * 2 - 1;
+      targetMouseY = (e.clientY / window.innerHeight) * 2 - 1;
+    };
+
+    window.addEventListener("wheel", handleWheel, { passive: true });
+    window.addEventListener("mousemove", handleMouseMove);
 
     const render = () => {
-      // Pause animation if tab is hidden
       if (!document.hidden) {
-        rotation -= speed;
-        if (spiralRef.current) {
-          spiralRef.current.style.transform = `rotateY(${rotation}deg)`;
+        // Interpolate physics with inertia
+        currentScroll += (targetScroll - currentScroll) * 0.08;
+        currentMouseX += (targetMouseX - currentMouseX) * 0.05;
+        currentMouseY += (targetMouseY - currentMouseY) * 0.05;
+
+        // Auto rotation + scroll influence
+        time += baseSpeed + (currentScroll * 0.01);
+        
+        // Friction on scroll (slowly settles back to ambient speed)
+        targetScroll *= 0.95;
+
+        const total = projects.length;
+        const radius = 400; // Increased radius for more depth separation
+        
+        cardsRef.current.forEach((card, i) => {
+          if (!card) return;
           
-          const cards = spiralRef.current.querySelectorAll('.spiral-card') as NodeListOf<HTMLElement>;
-          cards.forEach(card => {
-            card.style.transform = `rotateY(${-rotation}deg)`;
-          });
-        }
+          const angle = (i / total) * Math.PI * 2 + time;
+          
+          // Core 3D Spiral Math - directly affecting elements, not a container
+          const x = Math.sin(angle) * radius;
+          const z = Math.cos(angle) * radius;
+          // Stagger Y position to form spiral, plus mouse Y parallax
+          const y = ((i - total / 2) * 60) + (currentMouseY * 80);
+          
+          // Add mouse X parallax to rotation
+          const parallaxX = currentMouseX * 100;
+
+          // Depth of field calculation
+          // z ranges from -radius to +radius. Normalize to 0 (back) to 1 (front).
+          const depth = (z + radius) / (radius * 2); 
+          const scale = 0.5 + (depth * 0.6); // Scale ranges from 0.5 to 1.1
+          const opacity = 0.1 + (depth * 0.9);
+          const blur = Math.max(0, (1 - depth) * 12); // Back elements are blurred
+
+          card.style.transform = `translate3d(${x + parallaxX}px, ${y}px, ${z}px) scale(${scale})`;
+          card.style.opacity = opacity.toString();
+          card.style.filter = `blur(${blur}px)`;
+          card.style.zIndex = Math.round(depth * 100).toString();
+        });
       }
       animationFrameId = requestAnimationFrame(render);
     };
@@ -39,6 +103,8 @@ export default function Works() {
 
     return () => {
       cancelAnimationFrame(animationFrameId);
+      window.removeEventListener("wheel", handleWheel);
+      window.removeEventListener("mousemove", handleMouseMove);
     };
   }, [view]);
 
@@ -48,7 +114,8 @@ export default function Works() {
       {/* Top Center Toggle */}
       <div className="fixed top-8 left-1/2 -translate-x-1/2 z-[60] pointer-events-auto flex items-center gap-4 text-sm font-medium mix-blend-difference text-white bg-black/20 px-4 py-2 rounded-full backdrop-blur-md border border-white/10">
         <button 
-          onClick={() => setView("spiral")}
+          onClick={() => handleViewChange("spiral")}
+          onMouseEnter={() => playSound("hover")}
           className={`transition-colors ${view === "spiral" ? "text-white" : "text-white/40 hover:text-white"}`}
           data-cursor="true"
         >
@@ -56,7 +123,8 @@ export default function Works() {
         </button>
         <span className="text-[10px] text-white/30">●</span>
         <button 
-          onClick={() => setView("list")}
+          onClick={() => handleViewChange("list")}
+          onMouseEnter={() => playSound("hover")}
           className={`transition-colors ${view === "list" ? "text-white" : "text-white/40 hover:text-white"}`}
           data-cursor="true"
         >
@@ -68,65 +136,50 @@ export default function Works() {
         {view === "spiral" ? (
           <motion.div
             key="spiral-view"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.1 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 1.1, filter: "blur(10px)" }}
             transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
             className="w-full h-screen perspective-container flex items-center justify-center relative"
           >
-            {/* The rotating container */}
-            <div 
-              ref={spiralRef} 
-              className="relative w-full h-full flex items-center justify-center transform-style-3d"
-              style={{ transformStyle: 'preserve-3d' }}
-            >
-              {projects.map((project, i) => {
-                const total = projects.length;
-                const angle = (i / total) * Math.PI * 2;
-                const radius = 350; // Distance from center
-                
-                // Position on circle in X and Z
-                const x = Math.sin(angle) * radius;
-                const z = Math.cos(angle) * radius;
-                // Stagger Y position to create a spiral
-                const y = (i - total / 2) * 40;
-
-                return (
-                  <div
-                    key={project.slug}
-                    className="absolute top-1/2 left-1/2 -ml-[120px] -mt-[80px] md:-ml-[160px] md:-mt-[112px] transform-style-3d"
-                    style={{
-                      transform: `translate3d(${x}px, ${y}px, ${z}px)`,
-                      transformStyle: 'preserve-3d'
-                    }}
+            {projects.map((project, i) => (
+              <div
+                key={project.slug}
+                ref={el => { cardsRef.current[i] = el; }}
+                className="absolute top-1/2 left-1/2 -ml-[120px] -mt-[80px] md:-ml-[160px] md:-mt-[112px] transform-style-3d will-change-transform"
+                style={{
+                  transformStyle: 'preserve-3d',
+                  opacity: 0 // hidden before JS physics loop kicks in
+                }}
+              >
+                <Link 
+                  href={`/works/${project.slug}`} 
+                  data-cursor={project.title}
+                  onMouseEnter={() => playSound("hover")}
+                  onClick={() => playSound("projectOpen")}
+                >
+                  <div 
+                    className="w-[240px] h-[160px] md:w-[320px] md:h-[224px] rounded-2xl overflow-hidden shadow-2xl relative group bg-zinc-900 border border-white/10 hover:border-white/50 transition-colors duration-500 hover:scale-105"
                   >
-                    <div className="spiral-card w-[240px] h-[160px] md:w-[320px] md:h-[224px] origin-center transition-transform duration-300">
-                      <Link href={`/works/${project.slug}`} data-cursor={project.title}>
-                        <div 
-                          className="w-full h-full rounded-2xl overflow-hidden shadow-2xl relative group bg-zinc-900 border border-white/5 hover:border-white/40 transition-colors duration-500"
-                        >
-                          <div className="absolute inset-0 bg-gradient-to-br z-10" style={{ backgroundImage: `linear-gradient(135deg, ${project.color}33, transparent)` }} />
-                          <div className="absolute inset-0 opacity-40 mix-blend-overlay z-0"
-                               style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.8%22 numOctaves=%224%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E")' }} />
-                          
-                          {/* Unique abstract visual per project */}
-                          <div className="absolute inset-0 flex items-center justify-center z-20 overflow-hidden">
-                             {i % 3 === 0 && <div className="w-24 h-24 rounded-full mix-blend-screen animate-[pulse_4s_ease-in-out_infinite]" style={{ backgroundColor: project.color }} />}
-                             {i % 3 === 1 && <div className="w-full h-10 -rotate-45 scale-150 mix-blend-screen" style={{ backgroundColor: project.color }} />}
-                             {i % 3 === 2 && <div className="w-32 h-32 border-4 rounded-lg rotate-12 mix-blend-screen" style={{ borderColor: project.color }} />}
-                             
-                             {/* Hover Image Overlay */}
-                             <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-center justify-center backdrop-blur-sm">
-                               <p className="text-white text-sm font-medium tracking-widest uppercase">{project.title}</p>
-                             </div>
-                          </div>
-                        </div>
-                      </Link>
+                    <div className="absolute inset-0 bg-gradient-to-br z-10" style={{ backgroundImage: `linear-gradient(135deg, ${project.color}33, transparent)` }} />
+                    <div className="absolute inset-0 opacity-40 mix-blend-overlay z-0"
+                         style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.8%22 numOctaves=%224%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E")' }} />
+                    
+                    {/* Unique abstract visual per project */}
+                    <div className="absolute inset-0 flex items-center justify-center z-20 overflow-hidden">
+                       {i % 3 === 0 && <div className="w-24 h-24 rounded-full mix-blend-screen animate-[pulse_4s_ease-in-out_infinite]" style={{ backgroundColor: project.color }} />}
+                       {i % 3 === 1 && <div className="w-full h-10 -rotate-45 scale-150 mix-blend-screen" style={{ backgroundColor: project.color }} />}
+                       {i % 3 === 2 && <div className="w-32 h-32 border-4 rounded-lg rotate-12 mix-blend-screen" style={{ borderColor: project.color }} />}
+                       
+                       {/* Hover Overlay */}
+                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-center justify-center backdrop-blur-sm">
+                         <p className="text-white text-sm font-medium tracking-widest uppercase">{project.title}</p>
+                       </div>
                     </div>
                   </div>
-                );
-              })}
-            </div>
+                </Link>
+              </div>
+            ))}
           </motion.div>
         ) : (
           <motion.div
@@ -144,6 +197,8 @@ export default function Works() {
                   href={`/works/${project.slug}`}
                   className="group block border-b border-white/10 py-10 md:py-16 hover:border-white/40 transition-colors relative"
                   data-cursor={project.title}
+                  onMouseEnter={() => playSound("hover")}
+                  onClick={() => playSound("projectOpen")}
                 >
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
                     <div className="flex items-center gap-6 md:gap-12">

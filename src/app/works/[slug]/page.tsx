@@ -2,13 +2,16 @@
 
 import { motion } from "framer-motion";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { projects } from "@/data/projects";
 import { useEffect, useState } from "react";
+import { useSound } from "@/context/SoundContext";
 
 export default function ProjectDetail() {
   const params = useParams();
   const router = useRouter();
+  const { playSound } = useSound();
   const [project, setProject] = useState<typeof projects[0] | null>(null);
 
   useEffect(() => {
@@ -29,13 +32,17 @@ export default function ProjectDetail() {
     <main className="min-h-screen relative bg-black pt-0">
       {/* Top right close button */}
       <div className="fixed top-6 right-6 md:top-10 md:right-10 z-50">
-        <Link 
-          href="/works"
+        <button 
+          onClick={() => {
+            playSound("projectClose");
+            router.push("/works");
+          }}
+          onMouseEnter={() => playSound("hover")}
           className="w-12 h-12 rounded-full bg-[#1a1a1a] flex items-center justify-center hover:bg-white hover:text-black transition-colors duration-300"
           data-cursor="true"
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-        </Link>
+        </button>
       </div>
 
       {/* Cinematic Hero Section */}
@@ -43,12 +50,22 @@ export default function ProjectDetail() {
         className="w-full h-screen relative flex items-center justify-center overflow-hidden bg-black"
         data-cursor="play !"
       >
-        <div className="absolute inset-0 opacity-20" style={{ background: `radial-gradient(circle at center, ${project.color}, transparent 60%)` }} />
+        {project.image && (
+          <Image
+            src={project.image}
+            alt={project.title}
+            fill
+            priority
+            className="object-cover"
+            sizes="100vw"
+          />
+        )}
+        <div className="absolute inset-0 bg-black/40 mix-blend-overlay z-0" />
         <motion.h1 
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 1.5, ease: [0.23, 1, 0.32, 1] }}
-          className="text-4xl md:text-7xl font-bold tracking-widest uppercase text-white mix-blend-difference z-10"
+          className="text-4xl md:text-7xl font-bold tracking-widest uppercase text-white mix-blend-difference z-10 drop-shadow-2xl"
         >
           {project.title}
         </motion.h1>
