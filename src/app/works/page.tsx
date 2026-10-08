@@ -87,7 +87,7 @@ export default function Works() {
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
           
-          const t = getT(i, scrollProgress + time);
+          const t = getT(i, time);
           
           // Pure Cylinder Coordinates
           const x = Math.sin(t) * radiusX;
