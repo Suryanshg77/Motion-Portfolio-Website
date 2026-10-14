@@ -36,7 +36,7 @@ export default function Works() {
     // Wheel & trackpad scroll handler: advances vertical flow monotonically
     const handleWheel = (e: WheelEvent) => {
       targetScroll += e.deltaY * 0.0022;
-      // Clamp with slight overshoot margin so cards never get lost
+      // Clamped limits to comfortably navigate all 10 cards
       if (targetScroll < -4.2) targetScroll = -4.2;
       if (targetScroll > 4.2) targetScroll = 4.2;
     };
@@ -66,7 +66,7 @@ export default function Works() {
       }
     };
 
-    // Mouse movement only controls cursor & subtle sub-pixel parallax (NEVER scrolls page)
+    // Mouse movement ONLY controls cursor & subtle sub-pixel parallax (NEVER scrolls page)
     const handleMouseMove = (e: MouseEvent) => {
       targetMouseX = (e.clientX / window.innerWidth) * 2 - 1;
       targetMouseY = (e.clientY / window.innerHeight) * 2 - 1;
@@ -80,7 +80,7 @@ export default function Works() {
 
     const render = () => {
       if (!document.hidden) {
-        // Interpolate physics with smooth damping
+        // Smooth physics damping
         currentScroll += (targetScroll - currentScroll) * 0.08;
         scroll = currentScroll;
 
@@ -88,57 +88,61 @@ export default function Works() {
         currentMouseY += (targetMouseY - currentMouseY) * 0.05;
 
         const isMobile = window.innerWidth < 768;
-        const scaleFactor = isMobile ? 0.65 : 1.0;
+        const scaleFactor = isMobile ? 0.68 : 1.0;
 
-        // Geometry settings for continuous vertical spiral
-        const pitch = 95 * scaleFactor; // Vertical progress per card step (monotonic down)
-        const radStep = 0.68; // Angular step coiling around vertical axis
-        const baseRx = 240 * scaleFactor;
-        const baseRz = 160 * scaleFactor;
+        // 3D Cylinder Helix geometry constants
+        const pitch = 85 * scaleFactor; // Vertical progress per card (monotonic downwards)
+        const angularStep = 0.92; // Anticlockwise angular progression (~53 degrees per card)
+        const rx = 270 * scaleFactor; // Cylinder horizontal radius
+        const rz = 170 * scaleFactor; // Cylinder depth radius
 
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
 
           // Continuous vertical index relative to focal center
-          const effectiveIndex = i - (4.5 + scroll);
+          const t = i - (4.2 + scroll);
 
-          // 1. Monotonic Vertical Progression (y advances strictly from top to bottom)
-          const y = effectiveIndex * pitch;
+          // 1. y progresses continuously and monotonically downwards
+          const y = t * pitch;
 
-          // 2. Continuous Angle coiling around the vertical axis
-          const theta = effectiveIndex * radStep + 0.35;
+          // 2. theta progresses along anticlockwise vertical helix
+          // Landmarks: UPPER-RIGHT -> LEFT -> CENTRE -> RIGHT -> CENTRE -> LEFT -> CONTINUE
+          const theta = t * angularStep + 0.25;
 
-          // 3. Radius expands gradually towards the bottom
-          const rx = baseRx + Math.max(0, effectiveIndex) * (20 * scaleFactor);
-          const rz = baseRz;
-
-          // 4. Horizontal oscillation around vertical axis
-          const x = Math.sin(theta) * rx - (20 * scaleFactor);
-
-          // 5. 3D depth oscillation (swings towards and away from camera)
+          // 3. Cylinder coordinates (x, z)
+          const x = Math.sin(theta) * rx;
           const z = Math.cos(theta) * rz;
 
-          // Focal calculation: only 2–4 cards near the focal center are sharp
-          const distFromFocus = Math.abs(effectiveIndex);
+          // 4. Tangent cylindrical facing rotation (rotateY)
+          // Cards facing the viewer (z > 0, x near 0) appear broad and flat
+          // Cards rotating away appear progressively narrower as if turning around cylinder
+          const rawRotY = -(theta * (180 / Math.PI));
+          const normRotY = ((rawRotY + 180) % 360 + 360) % 360 - 180;
+          // Clamp so card artwork always remains recognizable
+          const rotY = Math.max(-62, Math.min(62, normRotY));
+
+          // 5. Vertical perspective tilt (rotateX)
+          const rotX = Math.max(-18, Math.min(18, -(y / (400 * scaleFactor)) * 14 - 3));
+
+          // 6. Subtle helix banking (rotateZ)
+          const rotZ = Math.sin(theta) * 4;
+
+          // 7. Focal depth calculation: only 2–4 cards near focal center are razor-sharp
+          const distFromFocus = Math.abs(t);
           const isFocal = distFromFocus < 1.1;
 
-          // Progressive atmospheric blur: focal cards are razor-sharp (0px blur)
+          // Progressive atmospheric blur: focal cards are 0px blur; distant cards blur progressively
           const blur = Math.max(0, Math.min(8, (distFromFocus - 0.8) * 2.5));
 
-          // Opacity falloff: distant cards recede naturally
-          const opacity = Math.max(0.08, Math.min(1, 1 - Math.max(0, distFromFocus - 0.9) * 0.25));
+          // Opacity falloff
+          const opacity = Math.max(0.12, Math.min(1, 1 - Math.max(0, distFromFocus - 0.9) * 0.22));
 
-          // Perspective scaling
-          const depthScale = Math.max(0.72, Math.min(1.15, 1.12 - distFromFocus * 0.08));
+          // Perspective depth scaling
+          const depthScale = Math.max(0.72, Math.min(1.15, 1.08 + (z / (800 * scaleFactor)) - distFromFocus * 0.05));
 
           // Subtle cursor parallax
           const parallaxX = currentMouseX * 8;
           const parallaxY = currentMouseY * 8;
-
-          // 3D rotations tangent to the vertical helix
-          const rotY = Math.max(-26, Math.min(26, -(x / (300 * scaleFactor)) * 20));
-          const rotX = Math.max(-24, Math.min(24, -(y / (400 * scaleFactor)) * 16 - 3));
-          const rotZ = Math.sin(theta) * 4;
 
           const zIndex = Math.round(z + 1000);
 
@@ -168,14 +172,14 @@ export default function Works() {
   const getCardSizeClass = (aspect?: string) => {
     switch (aspect) {
       case "featured":
-        return "w-[180px] h-[125px] md:w-[245px] md:h-[160px]";
+        return "w-[190px] h-[130px] md:w-[250px] md:h-[165px]";
       case "portrait":
-        return "w-[125px] h-[175px] md:w-[160px] md:h-[220px]";
+        return "w-[130px] h-[180px] md:w-[165px] md:h-[225px]";
       case "compact":
-        return "w-[140px] h-[125px] md:w-[185px] md:h-[160px]";
+        return "w-[145px] h-[130px] md:w-[190px] md:h-[165px]";
       case "standard":
       default:
-        return "w-[160px] h-[110px] md:w-[210px] md:h-[140px]";
+        return "w-[170px] h-[115px] md:w-[220px] md:h-[145px]";
     }
   };
 
@@ -212,6 +216,7 @@ export default function Works() {
             exit={{ opacity: 0, scale: 1.05, filter: "blur(8px)" }}
             transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
             className="w-full h-screen perspective-container flex items-center justify-center relative select-none"
+            style={{ perspective: "1100px", transformStyle: "preserve-3d" }}
           >
             {projects.map((project, i) => (
               <div
@@ -231,7 +236,7 @@ export default function Works() {
                   className="block"
                 >
                   <div 
-                    className={`${getCardSizeClass(project.aspect)} rounded-xl md:rounded-2xl overflow-hidden shadow-xl shadow-black/80 border border-white/5 relative group bg-zinc-900 transition-shadow duration-300`}
+                    className={`${getCardSizeClass(project.aspect)} rounded-2xl overflow-hidden shadow-2xl shadow-black/85 border border-white/10 relative group bg-zinc-900 transition-shadow duration-300`}
                   >
                     {/* Rich Photographic / Visual Thumbnail */}
                     {project.image && (
@@ -240,7 +245,7 @@ export default function Works() {
                         alt={project.title} 
                         fill
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
-                        sizes="(max-width: 768px) 180px, 245px"
+                        sizes="(max-width: 768px) 190px, 250px"
                         priority={i >= 3 && i <= 6}
                       />
                     )}
