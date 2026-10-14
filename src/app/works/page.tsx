@@ -8,10 +8,10 @@ import { useState, useEffect, useRef } from "react";
 import { useSound } from "@/context/SoundContext";
 
 // Virtual slots for the spiral: repeats the 10 curated projects across an infinite continuous helix
-const SPIRAL_SLOTS_COUNT = 30;
+const SPIRAL_SLOTS_COUNT = 20;
 const spiralSlots = Array.from({ length: SPIRAL_SLOTS_COUNT }, (_, k) => ({
   slotIndex: k,
-  project: projects[(k + 5) % projects.length],
+  project: projects[k % projects.length],
 }));
 
 export default function Works() {
@@ -38,7 +38,8 @@ export default function Works() {
     let autoProgress = 0;
     const ambientSpeed = prefersReducedMotion ? 0.0006 : 0.0024;
 
-    // Time-based animation tracking for consistent speed across all refresh rates (60Hz, 120Hz, 144Hz, 240Hz)
+    // Low-pass filtered delta time: removes high-frequency OS timer jitter while adapting to refresh rate (60Hz, 120Hz, 144Hz)
+    let smoothedDt = 1.0;
     let lastTime = performance.now();
 
     // User scroll parameters (coexists seamlessly with auto-motion)
@@ -87,6 +88,7 @@ export default function Works() {
 
     const handleVisibilityChange = () => {
       lastTime = performance.now();
+      smoothedDt = 1.0;
     };
 
     window.addEventListener("wheel", handleWheel, { passive: true });
@@ -96,25 +98,26 @@ export default function Works() {
     window.addEventListener("mousemove", handleMouseMove);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    const totalSlots = spiralSlots.length; // 30 virtual slots seamlessly looping 10 projects
+    const totalSlots = spiralSlots.length; // 20 virtual slots seamlessly looping 10 projects
 
     const render = (time: number) => {
       if (!document.hidden) {
-        // Delta time normalization for rock-solid refresh-rate independence
+        // Delta time normalization with low-pass filter: perfectly steady subpixel progression
         const deltaMs = Math.min(time - lastTime, 100);
         lastTime = time;
-        const dt = deltaMs / 16.6667;
+        const rawDt = deltaMs / 16.6667;
+        smoothedDt += (rawDt - smoothedDt) * 0.08;
 
-        // Continuous auto-motion advances smoothly at exactly 2x speed
-        autoProgress += ambientSpeed * dt;
+        // Continuous auto-motion advances with rock-solid, jitter-free progression
+        autoProgress += ambientSpeed * smoothedDt;
 
         // User scroll smoothly interpolates
         userScroll += (targetUserScroll - userScroll) * 0.08;
 
         // Keep autoProgress in a clean numerical window without affecting modulo position
-        if (autoProgress > 30000) {
+        if (autoProgress > 20000) {
           autoProgress %= totalSlots;
-        } else if (autoProgress < -30000) {
+        } else if (autoProgress < -20000) {
           autoProgress = (autoProgress % totalSlots) + totalSlots;
         }
 
@@ -133,12 +136,15 @@ export default function Works() {
         const rx = 245 * scaleFactor; // Cylinder horizontal radius
         const rz = 155 * scaleFactor; // Cylinder depth radius
 
+        const parallaxX = currentMouseX * 8;
+        const parallaxY = currentMouseY * 8;
+
         cardsRef.current.forEach((card, k) => {
           if (!card) return;
 
           // Continuous helix mapping: all virtual slots cycle seamlessly along the same 3D path
           const u = ((k - totalProgress) % totalSlots + totalSlots) % totalSlots;
-          // Centered around 0: t ranges smoothly from -15 to +15
+          // Centered around 0: t ranges smoothly from -10 to +10
           const t = u - (totalSlots / 2);
 
           // 1. y progresses continuously and monotonically downwards
@@ -153,7 +159,6 @@ export default function Works() {
           const z = Math.cos(theta) * rz;
 
           // 4. Tangent cylindrical facing rotation (rotateY)
-          // Cards facing viewer appear broad and flat; cards turning sideways narrow naturally in perspective
           const rawRotY = -(theta * (180 / Math.PI));
           const normRotY = ((rawRotY + 180) % 360 + 360) % 360 - 180;
           const rotY = Math.max(-58, Math.min(58, normRotY));
@@ -168,31 +173,45 @@ export default function Works() {
           const distFromFocus = Math.abs(t);
           const isFocal = distFromFocus < 1.2;
 
-          // Subtle cinematic atmospheric blur (max 4.5px, never muddy or disconnected)
-          const blur = distFromFocus < 1.2 ? 0 : Math.min(4.5, (distFromFocus - 1.2) * 1.4);
-
-          // Opacity: all cards remain clearly visible across visible helix
+          // Opacity calculation: all visible cards remain crisp, smooth fade only at offscreen boundary
           let opacity = distFromFocus < 1.2 ? 1.0 : Math.max(0.45, 1.0 - (distFromFocus - 1.2) * 0.16);
-
-          // Smooth fade at the extreme offscreen boundaries for seamless looping
-          const edgeFade = Math.max(0, Math.min(1, (13.0 - Math.abs(t)) / 4.0));
+          const edgeFade = Math.max(0, Math.min(1, (9.2 - Math.abs(t)) / 2.2));
           opacity = opacity * edgeFade;
 
           // Perspective depth scaling — exactly 10% smaller (* 0.9)
           const depthScale = Math.max(0.68, Math.min(1.05, (1.08 + (z / (800 * scaleFactor)) - distFromFocus * 0.04) * 0.9));
 
-          // Subtle cursor parallax
-          const parallaxX = currentMouseX * 8;
-          const parallaxY = currentMouseY * 8;
+          // 1. High-precision GPU hardware-accelerated transform (short numbers for fast parsing)
+          card.style.transform = `translate3d(${(x + parallaxX).toFixed(2)}px, ${(y + parallaxY).toFixed(2)}px, ${z.toFixed(2)}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${depthScale.toFixed(3)})`;
 
-          const zIndex = Math.round(z + 1000);
+          // 2. Opacity: update only when value changes to prevent layout/paint thrashing
+          const opStr = opacity.toFixed(2);
+          if (card.dataset.op !== opStr) {
+            card.dataset.op = opStr;
+            card.style.opacity = opStr;
+          }
 
-          card.style.transform = `translate3d(${x + parallaxX}px, ${y + parallaxY}px, ${z}px) rotateY(${rotY}deg) rotateX(${rotX}deg) rotateZ(${rotZ}deg) scale(${depthScale})`;
-          card.style.opacity = opacity.toString();
-          card.style.filter = blur > 0.2 ? `blur(${blur}px)` : "none";
-          card.style.zIndex = zIndex.toString();
-          card.style.pointerEvents = isFocal ? "auto" : "none";
-          card.style.visibility = opacity <= 0.005 ? "hidden" : "visible";
+          // 3. Filter: Quantized blur updated only on threshold change (eliminates continuous software-rasterization)
+          const blurVal = distFromFocus < 1.2 ? 0 : Math.min(4, Math.round((distFromFocus - 1.2) * 1.2));
+          const blurStr = blurVal > 0 ? `blur(${blurVal}px)` : "none";
+          if (card.dataset.blur !== blurStr) {
+            card.dataset.blur = blurStr;
+            card.style.filter = blurStr;
+          }
+
+          // 4. Pointer events: only toggle when focal state flips
+          const peStr = isFocal ? "auto" : "none";
+          if (card.dataset.pe !== peStr) {
+            card.dataset.pe = peStr;
+            card.style.pointerEvents = peStr;
+          }
+
+          // 5. Visibility: hide offscreen transparent cards to free compositor bandwidth
+          const visStr = opacity > 0.01 ? "visible" : "hidden";
+          if (card.dataset.vis !== visStr) {
+            card.dataset.vis = visStr;
+            card.style.visibility = visStr;
+          }
         });
       } else {
         lastTime = time;
@@ -270,6 +289,7 @@ export default function Works() {
                 className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transform-style-3d will-change-transform"
                 style={{
                   transformStyle: 'preserve-3d',
+                  backfaceVisibility: 'hidden',
                   opacity: 0
                 }}
               >
@@ -291,7 +311,7 @@ export default function Works() {
                         fill
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
                         sizes="(max-width: 768px) 190px, 250px"
-                        priority={slotIndex >= 13 && slotIndex <= 17}
+                        priority={slotIndex >= 8 && slotIndex <= 12}
                       />
                     )}
                     
