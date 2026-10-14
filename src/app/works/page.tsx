@@ -7,6 +7,13 @@ import { projects } from "@/data/projects";
 import { useState, useEffect, useRef } from "react";
 import { useSound } from "@/context/SoundContext";
 
+// Virtual slots for the spiral: repeats the 10 curated projects across an infinite continuous helix
+const SPIRAL_SLOTS_COUNT = 30;
+const spiralSlots = Array.from({ length: SPIRAL_SLOTS_COUNT }, (_, k) => ({
+  slotIndex: k,
+  project: projects[(k + 5) % projects.length],
+}));
+
 export default function Works() {
   const [view, setView] = useState<"spiral" | "list">("spiral");
   const { playSound } = useSound();
@@ -27,9 +34,12 @@ export default function Works() {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let animationFrameId: number;
 
-    // Continuous automatic motion parameters
+    // Continuous automatic motion parameters: doubled speed (0.0024 per normalized 60fps frame)
     let autoProgress = 0;
-    const ambientSpeed = prefersReducedMotion ? 0.0003 : 0.0012; // Continuous smooth, subtle vertical flow
+    const ambientSpeed = prefersReducedMotion ? 0.0006 : 0.0024;
+
+    // Time-based animation tracking for consistent speed across all refresh rates (60Hz, 120Hz, 144Hz, 240Hz)
+    let lastTime = performance.now();
 
     // User scroll parameters (coexists seamlessly with auto-motion)
     let userScroll = 0;
@@ -75,22 +85,38 @@ export default function Works() {
       targetMouseY = (e.clientY / window.innerHeight) * 2 - 1;
     };
 
+    const handleVisibilityChange = () => {
+      lastTime = performance.now();
+    };
+
     window.addEventListener("wheel", handleWheel, { passive: true });
     window.addEventListener("touchstart", handleTouchStart, { passive: true });
     window.addEventListener("touchmove", handleTouchMove, { passive: true });
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("mousemove", handleMouseMove);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    const total = projects.length; // Exactly 10 projects
+    const totalSlots = spiralSlots.length; // 30 virtual slots seamlessly looping 10 projects
 
-    const render = () => {
+    const render = (time: number) => {
       if (!document.hidden) {
-        // Continuous auto-motion advances every frame automatically
-        autoProgress += ambientSpeed;
+        // Delta time normalization for rock-solid refresh-rate independence
+        const deltaMs = Math.min(time - lastTime, 100);
+        lastTime = time;
+        const dt = deltaMs / 16.6667;
 
-        // User scroll smoothly interpolates with inertia decay
-        targetUserScroll *= 0.94;
+        // Continuous auto-motion advances smoothly at exactly 2x speed
+        autoProgress += ambientSpeed * dt;
+
+        // User scroll smoothly interpolates
         userScroll += (targetUserScroll - userScroll) * 0.08;
+
+        // Keep autoProgress in a clean numerical window without affecting modulo position
+        if (autoProgress > 30000) {
+          autoProgress %= totalSlots;
+        } else if (autoProgress < -30000) {
+          autoProgress = (autoProgress % totalSlots) + totalSlots;
+        }
 
         // Combined progress: auto-motion and user scroll coexist smoothly without jumps
         const totalProgress = autoProgress + userScroll;
@@ -107,13 +133,13 @@ export default function Works() {
         const rx = 245 * scaleFactor; // Cylinder horizontal radius
         const rz = 155 * scaleFactor; // Cylinder depth radius
 
-        cardsRef.current.forEach((card, i) => {
+        cardsRef.current.forEach((card, k) => {
           if (!card) return;
 
-          // Continuous 10-card helix mapping: all 10 cards follow the exact same continuous path
-          const u = ((i - totalProgress) % total + total) % total;
-          // Centered around 0: t ranges smoothly from -5 to +5
-          const t = u - 5;
+          // Continuous helix mapping: all virtual slots cycle seamlessly along the same 3D path
+          const u = ((k - totalProgress) % totalSlots + totalSlots) % totalSlots;
+          // Centered around 0: t ranges smoothly from -15 to +15
+          const t = u - (totalSlots / 2);
 
           // 1. y progresses continuously and monotonically downwards
           const y = t * pitch;
@@ -145,11 +171,11 @@ export default function Works() {
           // Subtle cinematic atmospheric blur (max 4.5px, never muddy or disconnected)
           const blur = distFromFocus < 1.2 ? 0 : Math.min(4.5, (distFromFocus - 1.2) * 1.4);
 
-          // Opacity: all cards remain clearly visible across the helix
+          // Opacity: all cards remain clearly visible across visible helix
           let opacity = distFromFocus < 1.2 ? 1.0 : Math.max(0.45, 1.0 - (distFromFocus - 1.2) * 0.16);
 
           // Smooth fade at the extreme offscreen boundaries for seamless looping
-          const edgeFade = Math.max(0, Math.min(1, (5.0 - Math.abs(t)) / 0.7));
+          const edgeFade = Math.max(0, Math.min(1, (13.0 - Math.abs(t)) / 4.0));
           opacity = opacity * edgeFade;
 
           // Perspective depth scaling — exactly 10% smaller (* 0.9)
@@ -166,15 +192,19 @@ export default function Works() {
           card.style.filter = blur > 0.2 ? `blur(${blur}px)` : "none";
           card.style.zIndex = zIndex.toString();
           card.style.pointerEvents = isFocal ? "auto" : "none";
+          card.style.visibility = opacity <= 0.005 ? "hidden" : "visible";
         });
+      } else {
+        lastTime = time;
       }
       animationFrameId = requestAnimationFrame(render);
     };
 
-    render();
+    animationFrameId = requestAnimationFrame(render);
 
     return () => {
       cancelAnimationFrame(animationFrameId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("wheel", handleWheel);
       window.removeEventListener("touchstart", handleTouchStart);
       window.removeEventListener("touchmove", handleTouchMove);
@@ -233,10 +263,10 @@ export default function Works() {
             className="w-full h-screen perspective-container flex items-center justify-center relative select-none"
             style={{ perspective: "1100px", transformStyle: "preserve-3d" }}
           >
-            {projects.map((project, i) => (
+            {spiralSlots.map(({ slotIndex, project }) => (
               <div
-                key={project.slug}
-                ref={el => { cardsRef.current[i] = el; }}
+                key={`spiral-slot-${slotIndex}`}
+                ref={el => { cardsRef.current[slotIndex] = el; }}
                 className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transform-style-3d will-change-transform"
                 style={{
                   transformStyle: 'preserve-3d',
@@ -261,7 +291,7 @@ export default function Works() {
                         fill
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
                         sizes="(max-width: 768px) 190px, 250px"
-                        priority={i >= 3 && i <= 6}
+                        priority={slotIndex >= 13 && slotIndex <= 17}
                       />
                     )}
                     
