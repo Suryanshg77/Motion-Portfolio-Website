@@ -3,7 +3,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import Image from "next/image";
-import { projects } from "@/data/projects";
+import { projects, Project } from "@/data/projects";
 import { useState, useEffect, useRef } from "react";
 import { useSound } from "@/context/SoundContext";
 
@@ -13,9 +13,6 @@ export default function Works() {
   
   // Refs for animation physics
   const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
-  const scrollY = useRef(0);
-  const mouseX = useRef(0);
-  const mouseY = useRef(0);
   
   const handleViewChange = (newView: "spiral" | "list") => {
     if (view !== newView) {
@@ -29,8 +26,8 @@ export default function Works() {
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let animationFrameId: number;
-    let time = 0;
-    const baseSpeed = prefersReducedMotion ? 0.0005 : 0.0015;
+    let scrollOffset = 0;
+    const ambientSpeed = prefersReducedMotion ? 0.0003 : 0.0008;
 
     // Smooth physics values
     let targetScroll = 0;
@@ -41,80 +38,102 @@ export default function Works() {
     let currentMouseY = 0;
 
     const handleWheel = (e: WheelEvent) => {
-      // Amplify scroll delta for stronger interaction
-      targetScroll += e.deltaY * 0.005;
+      targetScroll += e.deltaY * 0.0028;
+    };
+
+    let touchStartY = 0;
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length > 0) {
+        touchStartY = e.touches[0].clientY;
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 0) {
+        const deltaY = touchStartY - e.touches[0].clientY;
+        touchStartY = e.touches[0].clientY;
+        targetScroll += deltaY * 0.005;
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowDown" || e.key === "PageDown") {
+        targetScroll += 0.35;
+      } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+        targetScroll -= 0.35;
+      }
     };
 
     const handleMouseMove = (e: MouseEvent) => {
-      // Normalize mouse to -1 to 1
       targetMouseX = (e.clientX / window.innerWidth) * 2 - 1;
       targetMouseY = (e.clientY / window.innerHeight) * 2 - 1;
     };
 
     window.addEventListener("wheel", handleWheel, { passive: true });
+    window.addEventListener("touchstart", handleTouchStart, { passive: true });
+    window.addEventListener("touchmove", handleTouchMove, { passive: true });
+    window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("mousemove", handleMouseMove);
+
+    const total = projects.length;
+    const spacing = 0.44; // Continuous step between sequential cards along the path
+    const L = total * spacing; // Total loop length
 
     const render = () => {
       if (!document.hidden) {
-        // Interpolate physics with inertia
+        // Interpolate scroll and subtle mouse parallax
         currentScroll += (targetScroll - currentScroll) * 0.08;
+        targetScroll *= 0.94;
         currentMouseX += (targetMouseX - currentMouseX) * 0.05;
         currentMouseY += (targetMouseY - currentMouseY) * 0.05;
 
-        // Auto rotation + scroll influence
-        time += baseSpeed + (currentScroll * 0.01);
-        
-        // Friction on scroll (slowly settles back to ambient speed)
-        targetScroll *= 0.95;
+        // Advance continuous spiral
+        scrollOffset += currentScroll + ambientSpeed;
 
-        const total = projects.length;
-        
-        // Exact reference geometry matching
-        const radiusX = 500;
-        const radiusZ = 400; 
-        const pitch = 200; // Y spacing per wrap
-        
-        // We want the spiral to spread out.
-        // A spacing of 0.6 radians between cards gives a nice sweeping arc.
-        const spacing = 0.6;
-        
-        // To keep the initial load centered on a specific card (index 3)
-        // At progress=0, we want card 3 to have t=0.
-        const getT = (i: number, prog: number) => {
-          return prog + (i - 3) * spacing;
-        };
+        const isMobile = window.innerWidth < 768;
+        const scaleFactor = isMobile ? 0.62 : 1.0;
 
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
-          
-          const t = getT(i, time);
-          
-          // Pure Cylinder Coordinates
-          const x = Math.sin(t) * radiusX;
-          const z = Math.cos(t) * radiusZ;
-          
-          // True helix: As t increases, Y increases.
-          // This means cards to the right (t > 0) are LOWER.
-          // Cards to the left (t < 0) are HIGHER.
-          const y = t * pitch;
-          
-          const parallaxX = currentMouseX * 15;
-          const parallaxY = currentMouseY * 15;
 
-          const depth = (z + radiusZ) / (radiusZ * 2); // 0 (back) to 1 (front)
-          
-          const opacity = 0.3 + (depth * 0.7);
-          const blur = Math.max(0, (1 - depth) * 12);
+          // Continuous spiral parameter
+          const p = ((scrollOffset + i * spacing) % L + L) % L;
+          const u = p - 3.2; // Focal center
+          const dist = Math.abs(u);
 
-          // Faces outward tangentially
-          const rotateY = t * (180 / Math.PI); 
-          const rotateX = -5; // Subtle lean back
-          const rotateZ = t * -2; // Very subtle banking along the curve
+          // Angle along the spiral ribbon
+          const theta = u * 1.02 - 0.25;
 
-          card.style.transform = `translate3d(${x + parallaxX}px, ${y + parallaxY}px, ${z}px) rotateY(${rotateY}deg) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg)`;
+          // Elliptical expanding radius tuned to match reference composition
+          const rBase = 110 * scaleFactor;
+          const rExpand = 44 * scaleFactor;
+          const rx = (rBase + dist * rExpand) * 1.32;
+          const ry = (rBase * 0.72 + dist * rExpand * 0.72);
+
+          // Screen coordinates relative to center
+          const x = Math.cos(theta) * rx - (50 * scaleFactor);
+          const y = Math.sin(theta) * ry + (15 * scaleFactor);
+          const z = (140 - dist * 62) * scaleFactor;
+
+          // Subtle parallax from cursor (tiny perspective effect only, no scrolling)
+          const parallaxX = currentMouseX * 10;
+          const parallaxY = currentMouseY * 10;
+
+          // 3D rotations tangent to the spiral curve and facing center
+          const rotY = Math.max(-26, Math.min(26, -(x / (300 * scaleFactor)) * 22));
+          const rotX = Math.max(-22, Math.min(22, -(y / (220 * scaleFactor)) * 18 - 4));
+          const rotZ = Math.sin(theta) * 4;
+
+          // Depth progression: scale, opacity, subtle blur
+          const depthScale = Math.max(0.78, Math.min(1.08, 1 + z / 900));
+          const opacity = Math.max(0.45, Math.min(1, 0.75 + z / 400));
+          const blur = Math.max(0, Math.min(3, (-40 - z) / 60));
+          const zIndex = Math.round(z + 1000);
+
+          card.style.transform = `translate3d(${x + parallaxX}px, ${y + parallaxY}px, ${z}px) rotateY(${rotY}deg) rotateX(${rotX}deg) rotateZ(${rotZ}deg) scale(${depthScale})`;
           card.style.opacity = opacity.toString();
-          card.style.filter = `blur(${blur}px)`;
-          card.style.zIndex = Math.round(z + 1000).toString();
+          card.style.filter = blur > 0.2 ? `blur(${blur}px)` : "none";
+          card.style.zIndex = zIndex.toString();
         });
       }
       animationFrameId = requestAnimationFrame(render);
@@ -125,15 +144,33 @@ export default function Works() {
     return () => {
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener("wheel", handleWheel);
+      window.removeEventListener("touchstart", handleTouchStart);
+      window.removeEventListener("touchmove", handleTouchMove);
+      window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("mousemove", handleMouseMove);
     };
   }, [view]);
 
+  // Card dimensions helper based on project aspect ratio
+  const getCardSizeClass = (aspect?: string) => {
+    switch (aspect) {
+      case "featured":
+        return "w-[170px] h-[115px] md:w-[230px] md:h-[155px]";
+      case "portrait":
+        return "w-[115px] h-[160px] md:w-[150px] md:h-[210px]";
+      case "compact":
+        return "w-[130px] h-[115px] md:w-[175px] md:h-[155px]";
+      case "standard":
+      default:
+        return "w-[150px] h-[100px] md:w-[200px] md:h-[135px]";
+    }
+  };
+
   return (
     <main className="min-h-screen w-full relative bg-[#0a0a0a] bg-grid flex items-center justify-center overflow-hidden">
       
-      {/* Top Center Toggle */}
-      <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[60] pointer-events-auto flex items-center gap-2 text-[10px] font-medium mix-blend-difference text-white bg-black/20 px-2.5 py-1 rounded-full backdrop-blur-md border border-white/10">
+      {/* Top Center View Toggle */}
+      <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[60] pointer-events-auto flex items-center gap-2 text-[10px] font-medium mix-blend-difference text-white bg-black/25 px-2.5 py-1 rounded-full backdrop-blur-md border border-white/10 shadow-lg">
         <button 
           onClick={() => handleViewChange("spiral")}
           onMouseEnter={() => playSound("hover")}
@@ -159,15 +196,15 @@ export default function Works() {
             key="spiral-view"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 1.1, filter: "blur(10px)" }}
-            transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
-            className="w-full h-screen perspective-container flex items-center justify-center relative"
+            exit={{ opacity: 0, scale: 1.05, filter: "blur(8px)" }}
+            transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+            className="w-full h-screen perspective-container flex items-center justify-center relative select-none"
           >
             {projects.map((project, i) => (
               <div
                 key={project.slug}
                 ref={el => { cardsRef.current[i] = el; }}
-                className="absolute top-1/2 left-1/2 -ml-[120px] -mt-[85px] md:-ml-[150px] md:-mt-[110px] transform-style-3d will-change-transform"
+                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transform-style-3d will-change-transform"
                 style={{
                   transformStyle: 'preserve-3d',
                   opacity: 0
@@ -178,24 +215,31 @@ export default function Works() {
                   data-cursor={project.title}
                   onMouseEnter={() => playSound("hover")}
                   onClick={() => playSound("projectOpen")}
+                  className="block"
                 >
                   <div 
-                    className="w-[240px] h-[170px] md:w-[300px] md:h-[220px] rounded-[24px] overflow-hidden shadow-2xl relative group bg-zinc-900 transition-colors duration-500"
+                    className={`${getCardSizeClass(project.aspect)} rounded-xl md:rounded-2xl overflow-hidden shadow-xl shadow-black/80 border border-white/5 relative group bg-zinc-900 transition-shadow duration-300`}
                   >
-                    {/* Rich Photographic Image */}
+                    {/* Rich Photographic / Visual Thumbnail */}
                     {project.image && (
                       <Image 
                         src={project.image} 
                         alt={project.title}
                         fill
-                        className="object-cover"
-                        sizes="(max-width: 768px) 240px, 300px"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        sizes="(max-width: 768px) 170px, 230px"
+                        priority={i < 8}
                       />
                     )}
                     
-                    {/* Hover Overlay */}
-                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-center justify-center backdrop-blur-[2px] z-20">
-                      <p className="text-white text-xs font-medium tracking-widest uppercase">{project.title}</p>
+                    {/* Hover Editorial Overlay */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 p-2.5 md:p-3 flex flex-col justify-end z-20">
+                      <p className="text-white text-[10px] md:text-xs font-semibold tracking-wider uppercase drop-shadow">
+                        {project.title}
+                      </p>
+                      <p className="text-white/60 text-[8px] md:text-[9px] uppercase tracking-wider mt-0.5">
+                        {project.category}
+                      </p>
                     </div>
                   </div>
                 </Link>
@@ -205,41 +249,57 @@ export default function Works() {
         ) : (
           <motion.div
             key="list-view"
-            initial={{ opacity: 0, y: 40 }}
+            initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -40 }}
-            transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
-            className="w-full min-h-screen pt-40 pb-20 px-6 md:px-10 lg:px-20 z-10"
+            exit={{ opacity: 0, y: -30 }}
+            transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+            className="w-full min-h-screen pt-32 pb-24 px-6 md:px-12 lg:px-24 z-10"
           >
-            <div className="max-w-6xl mx-auto flex flex-col">
+            <div className="max-w-5xl mx-auto flex flex-col">
               {projects.map((project, i) => (
                 <Link 
                   key={project.slug}
                   href={`/works/${project.slug}`}
-                  className="group block border-b border-white/10 py-10 md:py-16 hover:border-white/40 transition-colors relative"
+                  className="group block border-b border-white/10 py-6 md:py-8 hover:border-white/40 transition-colors relative"
                   data-cursor={project.title}
                   onMouseEnter={() => playSound("hover")}
                   onClick={() => playSound("projectOpen")}
                 >
-                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
-                    <div className="flex items-center gap-6 md:gap-12">
-                      <span className="text-xs md:text-sm font-mono text-white/40 group-hover:text-white transition-colors">
+                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 relative z-10">
+                    <div className="flex items-center gap-4 md:gap-8">
+                      <span className="text-[11px] md:text-xs font-mono text-white/35 group-hover:text-white transition-colors w-6">
                         {project.id}
                       </span>
-                      <h2 className="text-3xl md:text-5xl lg:text-7xl font-bold tracking-tighter group-hover:pl-4 md:group-hover:pl-8 transition-all duration-500 ease-out">
+                      <h2 className="text-xl md:text-3xl lg:text-4xl font-bold tracking-tight group-hover:pl-2 md:group-hover:pl-4 transition-all duration-300 ease-out">
                         {project.title}
                       </h2>
                     </div>
                     
-                    <div className="flex md:flex-col items-end gap-2 md:gap-1 pl-12 md:pl-0">
-                      <span className="text-xs uppercase tracking-widest text-white/60">{project.category}</span>
-                      <span className="text-xs font-mono text-white/40">{project.year}</span>
+                    <div className="flex items-center gap-6 self-end md:self-auto">
+                      {/* Thumbnail Preview on Hover */}
+                      <div className="hidden md:block w-14 h-9 rounded overflow-hidden relative opacity-0 group-hover:opacity-100 transition-opacity duration-300 border border-white/10 shadow-lg">
+                        <Image 
+                          src={project.image} 
+                          alt={project.title} 
+                          fill 
+                          className="object-cover" 
+                          sizes="60px"
+                        />
+                      </div>
+                      <div className="flex items-center gap-4 text-right">
+                        <span className="text-[11px] md:text-xs uppercase tracking-wider text-white/55">
+                          {project.category}
+                        </span>
+                        <span className="text-[11px] md:text-xs font-mono text-white/35">
+                          {project.year}
+                        </span>
+                      </div>
                     </div>
                   </div>
                   
-                  {/* Hover background effect */}
+                  {/* Subtle hover gradient wash */}
                   <div 
-                    className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-500 pointer-events-none"
+                    className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-300 pointer-events-none rounded"
                     style={{ background: `linear-gradient(90deg, transparent, ${project.color}, transparent)` }}
                   />
                 </Link>
