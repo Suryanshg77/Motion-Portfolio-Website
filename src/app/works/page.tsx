@@ -24,21 +24,26 @@ export default function Works() {
   useEffect(() => {
     if (view !== "spiral") return;
 
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let animationFrameId: number;
-    let scroll = 0;
-    let targetScroll = 0;
-    let currentScroll = 0;
+
+    // Continuous automatic motion parameters
+    let autoProgress = 0;
+    const ambientSpeed = prefersReducedMotion ? 0.0003 : 0.0012; // Continuous smooth, subtle vertical flow
+
+    // User scroll parameters (coexists seamlessly with auto-motion)
+    let userScroll = 0;
+    let targetUserScroll = 0;
+
+    // Cursor parallax parameters
     let targetMouseX = 0;
     let targetMouseY = 0;
     let currentMouseX = 0;
     let currentMouseY = 0;
 
-    // Wheel & trackpad scroll handler: advances vertical flow monotonically
+    // Wheel & trackpad scroll handler
     const handleWheel = (e: WheelEvent) => {
-      targetScroll += e.deltaY * 0.0022;
-      // Clamped limits to comfortably navigate all 10 cards
-      if (targetScroll < -4.2) targetScroll = -4.2;
-      if (targetScroll > 4.2) targetScroll = 4.2;
+      targetUserScroll += e.deltaY * 0.0022;
     };
 
     let touchStartY = 0;
@@ -52,17 +57,15 @@ export default function Works() {
       if (e.touches.length > 0) {
         const deltaY = touchStartY - e.touches[0].clientY;
         touchStartY = e.touches[0].clientY;
-        targetScroll += deltaY * 0.004;
-        if (targetScroll < -4.2) targetScroll = -4.2;
-        if (targetScroll > 4.2) targetScroll = 4.2;
+        targetUserScroll += deltaY * 0.004;
       }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowDown" || e.key === "PageDown") {
-        targetScroll = Math.min(4.2, targetScroll + 0.6);
+        targetUserScroll += 0.5;
       } else if (e.key === "ArrowUp" || e.key === "PageUp") {
-        targetScroll = Math.max(-4.2, targetScroll - 0.6);
+        targetUserScroll -= 0.5;
       }
     };
 
@@ -78,11 +81,19 @@ export default function Works() {
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("mousemove", handleMouseMove);
 
+    const total = projects.length; // Exactly 10 projects
+
     const render = () => {
       if (!document.hidden) {
-        // Smooth physics damping
-        currentScroll += (targetScroll - currentScroll) * 0.08;
-        scroll = currentScroll;
+        // Continuous auto-motion advances every frame automatically
+        autoProgress += ambientSpeed;
+
+        // User scroll smoothly interpolates with inertia decay
+        targetUserScroll *= 0.94;
+        userScroll += (targetUserScroll - userScroll) * 0.08;
+
+        // Combined progress: auto-motion and user scroll coexist smoothly without jumps
+        const totalProgress = autoProgress + userScroll;
 
         currentMouseX += (targetMouseX - currentMouseX) * 0.05;
         currentMouseY += (targetMouseY - currentMouseY) * 0.05;
@@ -90,17 +101,19 @@ export default function Works() {
         const isMobile = window.innerWidth < 768;
         const scaleFactor = isMobile ? 0.68 : 1.0;
 
-        // 3D Cylinder Helix geometry constants — tuned for tighter spacing and continuous connection
-        const pitch = 68 * scaleFactor; // Tighter vertical progress per card (reduced by 20% for continuous overlap)
-        const angularStep = 0.78; // Tighter angular progression (~45 deg per card for cohesive ribbon flow)
+        // 3D Cylinder Helix geometry constants
+        const pitch = 72 * scaleFactor; // Vertical progress per card step (monotonic downwards)
+        const angularStep = 0.78; // Anticlockwise angular progression (~45 degrees per card)
         const rx = 245 * scaleFactor; // Cylinder horizontal radius
         const rz = 155 * scaleFactor; // Cylinder depth radius
 
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
 
-          // Continuous vertical index relative to focal center
-          const t = i - (4.2 + scroll);
+          // Continuous 10-card helix mapping: all 10 cards follow the exact same continuous path
+          const u = ((i - totalProgress) % total + total) % total;
+          // Centered around 0: t ranges smoothly from -5 to +5
+          const t = u - 5;
 
           // 1. y progresses continuously and monotonically downwards
           const y = t * pitch;
@@ -114,11 +127,9 @@ export default function Works() {
           const z = Math.cos(theta) * rz;
 
           // 4. Tangent cylindrical facing rotation (rotateY)
-          // Cards facing the viewer (z > 0, x near 0) appear broad and flat
-          // Cards rotating away appear progressively narrower as if turning around cylinder
+          // Cards facing viewer appear broad and flat; cards turning sideways narrow naturally in perspective
           const rawRotY = -(theta * (180 / Math.PI));
           const normRotY = ((rawRotY + 180) % 360 + 360) % 360 - 180;
-          // Clamp so card artwork always remains recognizable
           const rotY = Math.max(-58, Math.min(58, normRotY));
 
           // 5. Vertical perspective tilt (rotateX)
@@ -127,18 +138,22 @@ export default function Works() {
           // 6. Subtle helix banking (rotateZ)
           const rotZ = Math.sin(theta) * 4;
 
-          // 7. Focal depth calculation: only 2–4 cards near focal center are razor-sharp
+          // 7. Focal depth calculation: 2–4 cards near center-front are razor-sharp
           const distFromFocus = Math.abs(t);
-          const isFocal = distFromFocus < 1.1;
+          const isFocal = distFromFocus < 1.2;
 
-          // Progressive atmospheric blur: focal cards are 0px blur; distant cards blur progressively
-          const blur = Math.max(0, Math.min(8, (distFromFocus - 0.8) * 2.5));
+          // Subtle cinematic atmospheric blur (max 4.5px, never muddy or disconnected)
+          const blur = distFromFocus < 1.2 ? 0 : Math.min(4.5, (distFromFocus - 1.2) * 1.4);
 
-          // Opacity falloff
-          const opacity = Math.max(0.12, Math.min(1, 1 - Math.max(0, distFromFocus - 0.9) * 0.22));
+          // Opacity: all cards remain clearly visible across the helix
+          let opacity = distFromFocus < 1.2 ? 1.0 : Math.max(0.45, 1.0 - (distFromFocus - 1.2) * 0.16);
+
+          // Smooth fade at the extreme offscreen boundaries for seamless looping
+          const edgeFade = Math.max(0, Math.min(1, (5.0 - Math.abs(t)) / 0.7));
+          opacity = opacity * edgeFade;
 
           // Perspective depth scaling — exactly 10% smaller (* 0.9)
-          const depthScale = Math.max(0.65, Math.min(1.05, (1.08 + (z / (800 * scaleFactor)) - distFromFocus * 0.05) * 0.9));
+          const depthScale = Math.max(0.68, Math.min(1.05, (1.08 + (z / (800 * scaleFactor)) - distFromFocus * 0.04) * 0.9));
 
           // Subtle cursor parallax
           const parallaxX = currentMouseX * 8;
