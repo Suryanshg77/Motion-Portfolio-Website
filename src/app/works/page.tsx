@@ -90,11 +90,11 @@ export default function Works() {
         const isMobile = window.innerWidth < 768;
         const scaleFactor = isMobile ? 0.68 : 1.0;
 
-        // 3D Cylinder Helix geometry constants
-        const pitch = 85 * scaleFactor; // Vertical progress per card (monotonic downwards)
-        const angularStep = 0.92; // Anticlockwise angular progression (~53 degrees per card)
-        const rx = 270 * scaleFactor; // Cylinder horizontal radius
-        const rz = 170 * scaleFactor; // Cylinder depth radius
+        // 3D Cylinder Helix geometry constants — tuned for tighter spacing and continuous connection
+        const pitch = 68 * scaleFactor; // Tighter vertical progress per card (reduced by 20% for continuous overlap)
+        const angularStep = 0.78; // Tighter angular progression (~45 deg per card for cohesive ribbon flow)
+        const rx = 245 * scaleFactor; // Cylinder horizontal radius
+        const rz = 155 * scaleFactor; // Cylinder depth radius
 
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
@@ -119,7 +119,7 @@ export default function Works() {
           const rawRotY = -(theta * (180 / Math.PI));
           const normRotY = ((rawRotY + 180) % 360 + 360) % 360 - 180;
           // Clamp so card artwork always remains recognizable
-          const rotY = Math.max(-62, Math.min(62, normRotY));
+          const rotY = Math.max(-58, Math.min(58, normRotY));
 
           // 5. Vertical perspective tilt (rotateX)
           const rotX = Math.max(-18, Math.min(18, -(y / (400 * scaleFactor)) * 14 - 3));
@@ -137,8 +137,8 @@ export default function Works() {
           // Opacity falloff
           const opacity = Math.max(0.12, Math.min(1, 1 - Math.max(0, distFromFocus - 0.9) * 0.22));
 
-          // Perspective depth scaling
-          const depthScale = Math.max(0.72, Math.min(1.15, 1.08 + (z / (800 * scaleFactor)) - distFromFocus * 0.05));
+          // Perspective depth scaling — exactly 10% smaller (* 0.9)
+          const depthScale = Math.max(0.65, Math.min(1.05, (1.08 + (z / (800 * scaleFactor)) - distFromFocus * 0.05) * 0.9));
 
           // Subtle cursor parallax
           const parallaxX = currentMouseX * 8;
