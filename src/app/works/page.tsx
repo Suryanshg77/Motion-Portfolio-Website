@@ -24,12 +24,8 @@ export default function Works() {
   useEffect(() => {
     if (view !== "spiral") return;
 
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let animationFrameId: number;
-    let scrollOffset = 0;
-    const ambientSpeed = prefersReducedMotion ? 0.0002 : 0.0006;
-
-    // Smooth physics values
+    let scroll = 0;
     let targetScroll = 0;
     let currentScroll = 0;
     let targetMouseX = 0;
@@ -37,8 +33,12 @@ export default function Works() {
     let currentMouseX = 0;
     let currentMouseY = 0;
 
+    // Wheel & trackpad scroll handler: advances vertical flow monotonically
     const handleWheel = (e: WheelEvent) => {
-      targetScroll += e.deltaY * 0.0032;
+      targetScroll += e.deltaY * 0.0022;
+      // Clamp with slight overshoot margin so cards never get lost
+      if (targetScroll < -4.2) targetScroll = -4.2;
+      if (targetScroll > 4.2) targetScroll = 4.2;
     };
 
     let touchStartY = 0;
@@ -52,18 +52,21 @@ export default function Works() {
       if (e.touches.length > 0) {
         const deltaY = touchStartY - e.touches[0].clientY;
         touchStartY = e.touches[0].clientY;
-        targetScroll += deltaY * 0.005;
+        targetScroll += deltaY * 0.004;
+        if (targetScroll < -4.2) targetScroll = -4.2;
+        if (targetScroll > 4.2) targetScroll = 4.2;
       }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowDown" || e.key === "PageDown") {
-        targetScroll += 0.35;
+        targetScroll = Math.min(4.2, targetScroll + 0.6);
       } else if (e.key === "ArrowUp" || e.key === "PageUp") {
-        targetScroll -= 0.35;
+        targetScroll = Math.max(-4.2, targetScroll - 0.6);
       }
     };
 
+    // Mouse movement only controls cursor & subtle sub-pixel parallax (NEVER scrolls page)
     const handleMouseMove = (e: MouseEvent) => {
       targetMouseX = (e.clientX / window.innerWidth) * 2 - 1;
       targetMouseY = (e.clientY / window.innerHeight) * 2 - 1;
@@ -75,86 +78,67 @@ export default function Works() {
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("mousemove", handleMouseMove);
 
-    const total = projects.length;
-    const spacing = 0.52; // Spacing along continuous path parameter
-    const L = total * spacing; // Total loop length
-
     const render = () => {
       if (!document.hidden) {
-        // Interpolate scroll and subtle mouse parallax
+        // Interpolate physics with smooth damping
         currentScroll += (targetScroll - currentScroll) * 0.08;
-        targetScroll *= 0.94;
+        scroll = currentScroll;
+
         currentMouseX += (targetMouseX - currentMouseX) * 0.05;
         currentMouseY += (targetMouseY - currentMouseY) * 0.05;
 
-        // Advance continuous spiral
-        scrollOffset += currentScroll + ambientSpeed;
-
         const isMobile = window.innerWidth < 768;
-        // Viewport-aware scaling factor: allows large open spiral on desktop while fitting mobile screens
-        const scaleFactor = isMobile 
-          ? Math.min(1.0, window.innerWidth / 768) * 0.65
-          : Math.min(1.25, Math.max(0.85, window.innerWidth / 1440));
+        const scaleFactor = isMobile ? 0.65 : 1.0;
+
+        // Geometry settings for continuous vertical spiral
+        const pitch = 95 * scaleFactor; // Vertical progress per card step (monotonic down)
+        const radStep = 0.68; // Angular step coiling around vertical axis
+        const baseRx = 240 * scaleFactor;
+        const baseRz = 160 * scaleFactor;
 
         cardsRef.current.forEach((card, i) => {
           if (!card) return;
 
-          // Continuous parameter along the open spiral
-          const p = ((i * spacing + scrollOffset) % L + L) % L;
-          const t = p + 0.2; // t ranges from 0.2 to ~9.56
+          // Continuous vertical index relative to focal center
+          const effectiveIndex = i - (4.5 + scroll);
 
-          // Open Archimedean Spiral: r(t) = r0 + growth * t
-          // The radius expands continuously across the card sequence, never closing into a ring!
-          const r0x = 95 * scaleFactor;
-          const r0y = 70 * scaleFactor;
-          const growthX = 72 * scaleFactor;
-          const growthY = 52 * scaleFactor;
+          // 1. Monotonic Vertical Progression (y advances strictly from top to bottom)
+          const y = effectiveIndex * pitch;
 
-          const rx = r0x + t * growthX;
-          const ry = r0y + t * growthY;
+          // 2. Continuous Angle coiling around the vertical axis
+          const theta = effectiveIndex * radStep + 0.35;
 
-          // Continuous progression angle
-          const theta = -t * 0.85 + 6.20;
+          // 3. Radius expands gradually towards the bottom
+          const rx = baseRx + Math.max(0, effectiveIndex) * (20 * scaleFactor);
+          const rz = baseRz;
 
-          // Spiral center offset positioned so focal cards are in the middle of the viewport
-          const cx = -240 * scaleFactor;
-          const cy = 10 * scaleFactor;
+          // 4. Horizontal oscillation around vertical axis
+          const x = Math.sin(theta) * rx - (20 * scaleFactor);
 
-          // Full-screen open spiral coordinates
-          const x = cx - Math.cos(theta) * rx;
-          const y = cy + Math.sin(theta) * ry;
+          // 5. 3D depth oscillation (swings towards and away from camera)
+          const z = Math.cos(theta) * rz;
 
-          // Focal region: only cards around t = 3.6 are in sharp focus (2-4 cards max)
-          const focusT = 3.6;
-          const distFromFocus = Math.abs(t - focusT);
+          // Focal calculation: only 2–4 cards near the focal center are sharp
+          const distFromFocus = Math.abs(effectiveIndex);
+          const isFocal = distFromFocus < 1.1;
 
-          // 3D Depth progression
-          const z = (180 - distFromFocus * 95) * scaleFactor;
+          // Progressive atmospheric blur: focal cards are razor-sharp (0px blur)
+          const blur = Math.max(0, Math.min(8, (distFromFocus - 0.8) * 2.5));
 
-          // Sharp focus: distFromFocus < 0.9 (approx 2–4 cards only)
-          const isFocal = distFromFocus < 0.9;
+          // Opacity falloff: distant cards recede naturally
+          const opacity = Math.max(0.08, Math.min(1, 1 - Math.max(0, distFromFocus - 0.9) * 0.25));
 
-          // Base opacity with progressive distance falloff
-          let opacity = Math.max(0, Math.min(1, 1 - Math.max(0, distFromFocus - 0.9) * 0.2));
+          // Perspective scaling
+          const depthScale = Math.max(0.72, Math.min(1.15, 1.12 - distFromFocus * 0.08));
 
-          // Seamless edge fade at the extreme boundaries (offscreen)
-          const edgeFade = Math.min(1, Math.max(0, (t - 0.3) / 0.8)) * Math.min(1, Math.max(0, (9.3 - t) / 0.8));
-          opacity = opacity * edgeFade;
+          // Subtle cursor parallax
+          const parallaxX = currentMouseX * 8;
+          const parallaxY = currentMouseY * 8;
 
-          // Cinematic blur: focal cards are perfectly crisp (0 blur); distant cards blur progressively
-          const blur = Math.max(0, Math.min(10, (distFromFocus - 0.9) * 2.5));
-
-          // Natural perspective scale
-          const depthScale = Math.max(0.68, Math.min(1.15, 1.12 - distFromFocus * 0.08));
-
-          // Subtle parallax from cursor (tiny perspective effect only, no scrolling)
-          const parallaxX = currentMouseX * 10;
-          const parallaxY = currentMouseY * 10;
-
-          // 3D rotations tangent to curve and facing center
-          const rotY = Math.max(-28, Math.min(28, -(x / (550 * scaleFactor)) * 22));
-          const rotX = Math.max(-24, Math.min(24, -(y / (350 * scaleFactor)) * 18 - 4));
-          const rotZ = Math.sin(theta) * 5;
+          // 3D rotations tangent to the vertical helix
+          const rotY = Math.max(-26, Math.min(26, -(x / (300 * scaleFactor)) * 20));
+          const rotX = Math.max(-24, Math.min(24, -(y / (400 * scaleFactor)) * 16 - 3));
+          const rotZ = Math.sin(theta) * 4;
 
           const zIndex = Math.round(z + 1000);
 
@@ -162,7 +146,6 @@ export default function Works() {
           card.style.opacity = opacity.toString();
           card.style.filter = blur > 0.2 ? `blur(${blur}px)` : "none";
           card.style.zIndex = zIndex.toString();
-          // Hide pointer events on deeply blurred/distant cards to prioritize focal cards
           card.style.pointerEvents = isFocal ? "auto" : "none";
         });
       }
@@ -181,18 +164,18 @@ export default function Works() {
     };
   }, [view]);
 
-  // Card dimensions helper based on project aspect ratio
+  // Moderate card dimensions helper
   const getCardSizeClass = (aspect?: string) => {
     switch (aspect) {
       case "featured":
-        return "w-[170px] h-[115px] md:w-[230px] md:h-[155px]";
+        return "w-[180px] h-[125px] md:w-[245px] md:h-[160px]";
       case "portrait":
-        return "w-[115px] h-[160px] md:w-[150px] md:h-[210px]";
+        return "w-[125px] h-[175px] md:w-[160px] md:h-[220px]";
       case "compact":
-        return "w-[130px] h-[115px] md:w-[175px] md:h-[155px]";
+        return "w-[140px] h-[125px] md:w-[185px] md:h-[160px]";
       case "standard":
       default:
-        return "w-[150px] h-[100px] md:w-[200px] md:h-[135px]";
+        return "w-[160px] h-[110px] md:w-[210px] md:h-[140px]";
     }
   };
 
@@ -257,8 +240,8 @@ export default function Works() {
                         alt={project.title} 
                         fill
                         className="object-cover transition-transform duration-500 group-hover:scale-105"
-                        sizes="(max-width: 768px) 170px, 230px"
-                        priority={i < 8}
+                        sizes="(max-width: 768px) 180px, 245px"
+                        priority={i >= 3 && i <= 6}
                       />
                     )}
                     
